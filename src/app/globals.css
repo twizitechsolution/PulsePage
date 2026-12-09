@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pp-bg: #f8f7f3;
+  --pp-surface: #ffffff;
+  --pp-surface-subtle: #faf9f6;
+  --pp-ink: #18181b;
+  --pp-ink-secondary: #3f3f46;
+  --pp-muted: #64748b;
+  --pp-border: #e6e4dd;
+  --pp-border-strong: #d4d1c7;
+  --pp-accent: #ea580c;
+  --pp-accent-hover: #c2410c;
+  --pp-accent-soft: #fff1ea;
+  --pp-accent-border: #f8cdb9;
+  --pp-success: #15803d;
+  --pp-success-soft: #ecfdf3;
+  --pp-warning: #b45309;
+  --pp-warning-soft: #fef9c3;
+  --pp-danger: #dc2626;
+  --pp-danger-soft: #fef2f2;
+}
+
+.dark {
+  --pp-bg: #0c0c0e;
+  --pp-surface: #141417;
+  --pp-surface-subtle: #1c1c21;
+  --pp-ink: #f4f4f5;
+  --pp-ink-secondary: #d4d4d8;
+  --pp-muted: #94a3b8;
+  --pp-border: #27272a;
+  --pp-border-strong: #3f3f46;
+  --pp-accent: #f97316;
+  --pp-accent-hover: #ea580c;
+  --pp-accent-soft: rgba(234, 88, 12, 0.14);
+  --pp-accent-border: rgba(249, 115, 22, 0.35);
+  --pp-success: #22c55e;
+  --pp-success-soft: rgba(22, 163, 74, 0.15);
+  --pp-warning: #f59e0b;
+  --pp-warning-soft: rgba(245, 158, 11, 0.15);
+  --pp-danger: #ef4444;
+  --pp-danger-soft: rgba(220, 38, 38, 0.15);
+}
+
+@layer base {
+  body {
+    background-color: var(--pp-bg);
+    color: var(--pp-ink);
+    @apply antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-manrope), system-ui, sans-serif;
+  }
+}

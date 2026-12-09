@@ -1,0 +1,518 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanTier {
+  FREE
+  STARTER
+  GROWTH
+  PRO
+}
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+  TRASHED
+}
+
+enum TrackingMode {
+  NONE
+  PIXEL
+  TELEGRAM
+}
+
+enum TrackingEventType {
+  PAGE_VIEW
+  JOIN_CLICK
+  JOIN_REQUEST
+  CONFIRMED_JOIN
+}
+
+enum CapiDeliveryStatus {
+  PENDING
+  ACCEPTED
+  FAILED
+  SKIPPED
+}
+
+enum DomainStatus {
+  PENDING_DNS
+  ACTIVE
+  FAILED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  UPI_MANUAL
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String    @default("")
+  phone         String?
+  passwordHash  String
+  emailVerified Boolean   @default(false)
+  isAdmin       Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions      Session[]
+  memberships   WorkspaceMember[]
+  auditLogs     AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  csrfToken String
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  email     String
+  purpose   String   // "SIGNUP" | "RESET"
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([email, purpose])
+}
+
+model Workspace {
+  id               String   @id @default(cuid())
+  name             String
+  planTier         PlanTier @default(FREE)
+  trialStartedAt   DateTime?
+  trialEndsAt      DateTime?
+  trialUsed        Boolean  @default(false)
+  planExpiresAt    DateTime?
+  agencyWalletUsd  Float    @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  members          WorkspaceMember[]
+  subdomains       Subdomain[]
+  pages            LandingPage[]
+  connections      TrackingConnection[]
+  metaAdAccounts   MetaAdAccount[]
+  mediaAssets      MediaAsset[]
+  subscriptions    Subscription[]
+  payments         Payment[]
+  agencyOrders     AgencyAccountOrder[]
+  agencyTopups     AgencyWalletTopup[]
+  supportRequests  SupportRequest[]
+  notificationReads UserNotificationRead[]
+  auditLogs        AuditLog[]
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String   @default("OWNER") // OWNER | ADMIN | EDITOR | VIEWER
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+model Subdomain {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String   @unique
+  createdAt   DateTime @default(now())
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pages     LandingPage[]
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  category    String
+  topic       String
+  layout      String
+  minPlan     PlanTier @default(FREE)
+  orderIndex  Int      @default(0)
+  previewIcon String   @default("⚡")
+  paletteJson Json
+  blocksJson  Json
+  html        String
+  css         String
+  createdAt   DateTime @default(now())
+}
+
+model LandingPage {
+  id              String       @id @default(cuid())
+  workspaceId     String
+  subdomainId     String
+  templateId      String?
+  name            String
+  slug            String
+  status          PageStatus   @default(DRAFT)
+  trashedAt       DateTime?
+  trackingMode    TrackingMode @default(NONE)
+  pixelId         String?
+  connectionId    String?
+  instantRedirect Boolean      @default(false)
+  allowMetaTools  Boolean      @default(false)
+  blocksJson      Json         @default("[]")
+  pageSettings    Json         @default("{}")
+  html            String       @default("")
+  css             String       @default("")
+  publishedHtml   String       @default("")
+  publishedCss    String       @default("")
+  publishedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  workspace      Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  subdomain      Subdomain           @relation(fields: [subdomainId], references: [id])
+  connection     TrackingConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  versions       PageVersion[]
+  components     PageComponent[]
+  customDomain   CustomDomain?
+  trackingEvents TrackingEvent[]
+  metaAdMappings MetaAdMapping[]
+
+  @@unique([subdomainId, slug])
+  @@index([workspaceId, status])
+}
+
+model PageComponent {
+  id          String   @id @default(cuid())
+  pageId      String
+  kind        String
+  orderIndex  Int
+  propsJson   Json
+  stylesJson  Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  page LandingPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+model PageVersion {
+  id           String   @id @default(cuid())
+  pageId       String
+  versionNum   Int
+  blocksJson   Json
+  pageSettings Json
+  html         String
+  css          String
+  createdAt    DateTime @default(now())
+
+  page LandingPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+model CustomDomain {
+  id               String       @id @default(cuid())
+  pageId           String       @unique
+  host             String       @unique
+  status           DomainStatus @default(PENDING_DNS)
+  verificationCode String
+  cnameTarget      String
+  sslProvisioned   Boolean      @default(false)
+  lastError        String?
+  verifiedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  page LandingPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+}
+
+model MediaAsset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  filename    String
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String    @unique
+  url         String
+  lastUsedAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model TrackingConnection {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  label              String
+  telegramChatId     String
+  botTokenEncrypted  String
+  botUsername        String?
+  webhookSecret      String
+  metaPixelId        String
+  metaTokenEncrypted String
+  testEventCode      String?
+  conversionEvent    String   @default("Subscribe")
+  countRepeats       Boolean  @default(false)
+  autoApprove        Boolean  @default(true)
+  isVerified         Boolean  @default(false)
+  lastCheckError     String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pages          LandingPage[]
+  trackingEvents TrackingEvent[]
+
+  @@index([workspaceId])
+}
+
+model TrackingEvent {
+  id               String            @id @default(cuid())
+  pageId           String
+  connectionId     String?
+  visitorId        String
+  eventType        TrackingEventType
+  clickToken       String?           @unique
+  inviteLink       String?
+  telegramUserId   String?
+  telegramUsername String?
+  utmSource        String?
+  utmMedium        String?
+  utmCampaign      String?
+  deviceType       String?           // desktop | mobile | tablet
+  ipAddress        String?
+  userAgent        String?
+  fbp              String?
+  fbc              String?
+  createdAt        DateTime          @default(now())
+
+  page            LandingPage         @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  connection      TrackingConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  conversionEvent ConversionEvent?
+
+  @@index([pageId, eventType, createdAt])
+  @@index([visitorId])
+  @@index([inviteLink])
+}
+
+model ConversionEvent {
+  id              String             @id @default(cuid())
+  trackingEventId String             @unique
+  eventId         String             @unique // Deduplication ID sent to Meta CAPI
+  pixelId         String
+  eventName       String
+  status          CapiDeliveryStatus @default(PENDING)
+  attempts        Int                @default(0)
+  httpStatus      Int?
+  responseBody    String?
+  errorMessage    String?
+  sentAt          DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  trackingEvent TrackingEvent @relation(fields: [trackingEventId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model MetaAdAccount {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  adAccountId        String
+  name               String
+  tokenEncrypted     String
+  currency           String   @default("INR")
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  mappings  MetaAdMapping[]
+
+  @@unique([workspaceId, adAccountId])
+}
+
+model MetaAdMapping {
+  id            String   @id @default(cuid())
+  adAccountId   String
+  pageId        String
+  campaignId    String
+  campaignName  String
+  adId          String?
+  adName        String?
+  spend         Float    @default(0)
+  impressions   Int      @default(0)
+  clicks        Int      @default(0)
+  syncedAt      DateTime @default(now())
+
+  adAccount MetaAdAccount @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  page      LandingPage   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+model AgencyAccountOrder {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  clientName     String
+  niche          String
+  quantity       Int      @default(1)
+  currency       String   @default("USD")
+  timezone       String   @default("Asia/Kolkata")
+  accountName    String
+  bmId1          String
+  bmId2          String?
+  bmId3          String?
+  amountInr      Int
+  status         String   @default("PENDING") // PENDING | DELIVERED | REPLACEMENT_REQUESTED | REJECTED
+  replacementsLeft Int    @default(3)
+  createdAt      DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model AgencyWalletTopup {
+  id          String   @id @default(cuid())
+  workspaceId String
+  amountUsd   Float
+  feeUsd      Float
+  totalUsdt   Float
+  txHash      String
+  status      String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  planTier       PlanTier
+  billingPeriod  String    // MONTHLY | YEARLY
+  status         String    @default("ACTIVE") // ACTIVE | EXPIRED | CANCELLED
+  startsAt       DateTime  @default(now())
+  endsAt         DateTime
+  createdAt      DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model Payment {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  provider        PaymentProvider
+  planTier        PlanTier
+  billingPeriod   String
+  amountInr       Int
+  currency        String          @default("INR")
+  razorpayOrderId String?         @unique
+  razorpayPayId   String?
+  utrNumber       String?
+  promoCode       String?
+  status          PaymentStatus   @default(PENDING)
+  verifiedAt      DateTime?
+  createdAt       DateTime        @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model PromoCode {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  discountPercent Int
+  maxUses         Int      @default(100)
+  usedCount       Int      @default(0)
+  active          Boolean  @default(true)
+  expiresAt       DateTime?
+  createdAt       DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  tag       String   @default("Update")
+  actionUrl String?
+  createdAt DateTime @default(now())
+
+  reads UserNotificationRead[]
+}
+
+model UserNotificationRead {
+  id             String   @id @default(cuid())
+  notificationId String
+  workspaceId    String
+  readAt         DateTime @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, workspaceId])
+}
+
+model SupportRequest {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  name        String
+  email       String
+  phone       String?
+  topic       String
+  message     String
+  status      String   @default("OPEN") // OPEN | RESOLVED
+  createdAt   DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+}
+
+model AdminSetting {
+  key       String   @id
+  valueJson Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  userId      String?
+  action      String
+  entityType  String?
+  entityId    String?
+  metadata    Json     @default("{}")
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+}
