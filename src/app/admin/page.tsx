@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Users,
   CreditCard,
@@ -49,11 +49,18 @@ interface AdminData {
   };
 }
 
-export default function AdminPage() {
+function AdminPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const [data, setData] = useState<AdminData | null>(null);
-  const [tab, setTab] = useState<"users" | "payments" | "agency" | "settings" | "notifications" | "support" | "audit">("users");
+  const initialTab = searchParams.get("tab");
+  const validTabs = ["users", "payments", "agency", "settings", "notifications", "support", "audit"] as const;
+  const [tab, setTab] = useState<(typeof validTabs)[number]>(
+    validTabs.includes(initialTab as (typeof validTabs)[number])
+      ? (initialTab as (typeof validTabs)[number])
+      : "users",
+  );
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notifTitle, setNotifTitle] = useState("");
   const [notifBody, setNotifBody] = useState("");
@@ -161,7 +168,7 @@ export default function AdminPage() {
               Admin
             </span>
           </div>
-          <button type="button" onClick={() => setMobileMenu(false)} className="rounded-lg p-1 lg:hidden">
+          <button type="button" aria-label="Close admin menu" onClick={() => setMobileMenu(false)} className="rounded-lg p-1 lg:hidden">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -226,7 +233,7 @@ export default function AdminPage() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-[58px] items-center justify-between border-b border-[var(--pp-border)] bg-[var(--pp-surface)]/95 px-4 backdrop-blur sm:px-7">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setMobileMenu(true)} className="rounded-lg border border-[var(--pp-border)] p-1.5 lg:hidden">
+            <button type="button" aria-label="Open admin menu" onClick={() => setMobileMenu(true)} className="rounded-lg border border-[var(--pp-border)] p-1.5 lg:hidden">
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2 text-xs font-bold">
@@ -375,8 +382,16 @@ export default function AdminPage() {
                     <input value={settingsForm.upiName} onChange={(e) => setSettingsForm({ ...settingsForm, upiName: e.target.value })} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
                   </div>
                   <div>
-                    <label className="mb-1.5 block font-semibold">Agency USDT TRC20 Address</label>
+                    <label className="mb-1.5 block font-semibold">Agency USDT Address</label>
                     <input value={settingsForm.usdtAddress} onChange={(e) => setSettingsForm({ ...settingsForm, usdtAddress: e.target.value })} placeholder="T..." className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block font-semibold">USDT Network</label>
+                    <input value={settingsForm.usdtNetwork} onChange={(e) => setSettingsForm({ ...settingsForm, usdtNetwork: e.target.value })} placeholder="TRC20" className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block font-semibold">Deposit Fee (%)</label>
+                    <input type="number" step="0.1" value={settingsForm.depositFeePercent} onChange={(e) => setSettingsForm({ ...settingsForm, depositFeePercent: Number(e.target.value) })} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
                   </div>
                   <div>
                     <label className="mb-1.5 block font-semibold">Agency Account Price (INR)</label>
@@ -385,6 +400,14 @@ export default function AdminPage() {
                   <div>
                     <label className="mb-1.5 block font-semibold">Support Email</label>
                     <input value={settingsForm.supportEmail} onChange={(e) => setSettingsForm({ ...settingsForm, supportEmail: e.target.value })} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block font-semibold">Support Phone</label>
+                    <input value={settingsForm.supportPhone} onChange={(e) => setSettingsForm({ ...settingsForm, supportPhone: e.target.value })} placeholder="+91 98765 43210" className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block font-semibold">Support WhatsApp</label>
+                    <input value={settingsForm.supportWhatsapp} onChange={(e) => setSettingsForm({ ...settingsForm, supportWhatsapp: e.target.value })} placeholder="+919876543210" className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
                   </div>
                   <div>
                     <label className="mb-1.5 block font-semibold">Support Telegram Handle</label>
@@ -440,5 +463,13 @@ export default function AdminPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">Loading admin console...</div>}>
+      <AdminPageContent />
+    </Suspense>
   );
 }

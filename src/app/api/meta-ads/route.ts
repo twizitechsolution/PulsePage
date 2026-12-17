@@ -40,6 +40,27 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
+
+  if (body?.action === "map_page") {
+    const { adAccountId: accountRecordId, pageId, campaignName } = body as {
+      adAccountId: string;
+      pageId: string;
+      campaignName: string;
+    };
+    if (!accountRecordId || !pageId || !campaignName) {
+      return NextResponse.json({ error: "Select an ad account, landing page, and campaign name." }, { status: 400 });
+    }
+    const mapping = await prisma.metaAdMapping.create({
+      data: {
+        adAccountId: accountRecordId,
+        pageId,
+        campaignId: `cmp_${Date.now()}`,
+        campaignName: campaignName.trim(),
+      },
+    });
+    return NextResponse.json({ mapping }, { status: 201 });
+  }
+
   const parsed = addAdAccountSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid input" }, { status: 400 });

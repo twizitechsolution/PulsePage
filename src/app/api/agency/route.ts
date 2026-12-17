@@ -82,6 +82,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ topup }, { status: 201 });
   }
 
+  if (body?.action === "replacement") {
+    const orderId = String(body.orderId || "");
+    const order = await prisma.agencyAccountOrder.findFirst({
+      where: { id: orderId, workspaceId: auth.workspace.id },
+    });
+    if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    if (order.replacementsLeft <= 0) {
+      return NextResponse.json({ error: "No replacements remaining for this pack." }, { status: 400 });
+    }
+    const updated = await prisma.agencyAccountOrder.update({
+      where: { id: order.id },
+      data: {
+        status: "REPLACEMENT_REQUESTED",
+        replacementsLeft: { decrement: 1 },
+      },
+    });
+    return NextResponse.json({ order: updated });
+  }
+
   const parsed = orderSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid order" }, { status: 400 });

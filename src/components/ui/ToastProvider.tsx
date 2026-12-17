@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[100] flex max-w-sm flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-5 left-5 z-[100] flex max-w-sm flex-col gap-2">
         {items.map((item) => (
           <div
             key={item.id}
@@ -47,6 +47,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <span className="flex-1">{item.message}</span>
             <button
               type="button"
+              aria-label="Dismiss notification"
               onClick={() => setItems((prev) => prev.filter((t) => t.id !== item.id))}
               className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >

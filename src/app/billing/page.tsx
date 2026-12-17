@@ -40,8 +40,30 @@ export default function BillingPage() {
   const [data, setData] = useState<BillingData | null>(null);
   const [yearly, setYearly] = useState(false);
   const [promoCode, setPromoCode] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPercent: number } | null>(null);
   const [upiModal, setUpiModal] = useState<PlanItem | null>(null);
   const [utr, setUtr] = useState("");
+
+  async function applyPromo() {
+    const code = promoCode.trim().toUpperCase();
+    if (!code) {
+      setAppliedPromo(null);
+      return;
+    }
+    try {
+      const res = await apiFetch<{ valid: boolean; code: string; discountPercent: number }>("/api/billing/promo", {
+        method: "POST",
+        body: { code, planTier: "STARTER", billingPeriod: yearly ? "YEARLY" : "MONTHLY" },
+      });
+      if (res.valid) {
+        setAppliedPromo({ code: res.code, discountPercent: res.discountPercent });
+        toast(`Promo ${res.code} applied (-${res.discountPercent}%)`, "success");
+      }
+    } catch (err) {
+      setAppliedPromo(null);
+      toast(err instanceof Error ? err.message : "Invalid promo code", "error");
+    }
+  }
 
   async function load() {
     const res = await apiFetch<BillingData>("/api/billing");
@@ -144,13 +166,27 @@ export default function BillingPage() {
               <h1 className="text-2xl font-extrabold">Plan & Billing</h1>
               <p className="text-xs text-slate-500">Current plan: {data?.currentPlan || "FREE"}</p>
             </div>
-            <div className="flex items-center gap-3">
-              <input
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-                placeholder="Promo code"
-                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-              />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <input
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value)}
+                  placeholder="Promo code"
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={applyPromo}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+                >
+                  Apply
+                </button>
+              </div>
+              {appliedPromo && (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
+                  {appliedPromo.code} (-{appliedPromo.discountPercent}%)
+                </span>
+              )}
               <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
                 <button
                   type="button"
@@ -187,7 +223,14 @@ export default function BillingPage() {
                       {isCurrent && <span className="rounded-full bg-[#FFEDD5] px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">Active</span>}
                     </div>
                     <div className="mt-2 text-2xl font-extrabold tabular-nums">
-                      ₹{price.toLocaleString("en-IN")}
+                      {appliedPromo && p.tier !== "FREE" ? (
+                        <>
+                          <span className="mr-2 text-sm font-normal text-slate-400 line-through">₹{price.toLocaleString("en-IN")}</span>
+                          ₹{Math.round(price * (1 - appliedPromo.discountPercent / 100)).toLocaleString("en-IN")}
+                        </>
+                      ) : (
+                        <>₹{price.toLocaleString("en-IN")}</>
+                      )}
                       <span className="text-xs font-normal text-slate-500">/mo</span>
                     </div>
                     <ul className="mt-4 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
@@ -201,12 +244,13 @@ export default function BillingPage() {
                     <div className="mt-5 space-y-2">
                       <button
                         type="button"
+                        disabled={isCurrent}
                         onClick={() => handleRazorpayCheckout(p, reloadMe)}
-                        className="w-full rounded-xl bg-[#EA580C] py-2 text-xs font-bold text-white hover:bg-[#C2410C]"
+                        className="w-full rounded-xl bg-[#EA580C] py-2 text-xs font-bold text-white hover:bg-[#C2410C] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
                       >
-                        Pay with Razorpay
+                        {isCurrent ? "Current plan" : "Pay with Razorpay"}
                       </button>
-                      {data?.upiId && (
+                      {!isCurrent && (
                         <button
                           type="button"
                           onClick={() => setUpiModal(p)}
@@ -241,31 +285,42 @@ export default function BillingPage() {
           </div>
 
           {upiModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-label="Pay via UPI">
               <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-base font-bold">Pay {upiModal.name} via UPI</h2>
-                  <button type="button" onClick={() => setUpiModal(null)}>
+                  <button type="button" aria-label="Close modal" onClick={() => setUpiModal(null)}>
                     <X className="h-5 w-5 text-slate-400" />
                   </button>
                 </div>
-                <form onSubmit={submitUpi} className="space-y-3 text-xs">
-                  <p className="text-slate-500">
-                    Pay ₹{(yearly ? upiModal.yearlyInr : upiModal.monthlyInr).toLocaleString("en-IN")} to UPI ID{" "}
-                    <strong>{data?.upiId}</strong> ({data?.upiName}) and enter your 12-digit UTR below.
-                  </p>
-                  <input
-                    required
-                    maxLength={12}
-                    value={utr}
-                    onChange={(e) => setUtr(e.target.value.replace(/\D/g, ""))}
-                    placeholder="12-digit UTR number"
-                    className="w-full rounded-xl border p-2.5 dark:border-slate-700 dark:bg-slate-800"
-                  />
-                  <button type="submit" className="w-full rounded-xl bg-[#EA580C] py-2.5 font-bold text-white">
-                    Submit UTR for Verification
-                  </button>
-                </form>
+                {!data?.upiId ? (
+                  <div className="space-y-3 text-xs">
+                    <p className="rounded-xl bg-amber-50 p-3 text-amber-900">
+                      UPI ID is not configured yet. Ask your platform administrator to set a UPI ID in Admin → Platform Settings, or pay via Razorpay.
+                    </p>
+                    <button type="button" onClick={() => setUpiModal(null)} className="w-full rounded-xl border py-2 font-semibold">
+                      Close
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={submitUpi} className="space-y-3 text-xs">
+                    <p className="text-slate-500">
+                      Pay ₹{(yearly ? upiModal.yearlyInr : upiModal.monthlyInr).toLocaleString("en-IN")} to UPI ID{" "}
+                      <strong>{data.upiId}</strong> ({data.upiName}) and enter your 12-digit UTR below.
+                    </p>
+                    <input
+                      required
+                      maxLength={12}
+                      value={utr}
+                      onChange={(e) => setUtr(e.target.value.replace(/\D/g, ""))}
+                      placeholder="12-digit UTR number"
+                      className="w-full rounded-xl border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+                    />
+                    <button type="submit" className="w-full rounded-xl bg-[#EA580C] py-2.5 font-bold text-white">
+                      Submit UTR for Verification
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           )}

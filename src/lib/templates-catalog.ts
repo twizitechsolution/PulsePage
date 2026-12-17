@@ -1,4 +1,5 @@
 import { PlanTier } from "@prisma/client";
+import { renderStudioIconSvg } from "./studio-icons";
 
 export type EditorBlockKind =
   | "eyebrow"
@@ -52,6 +53,9 @@ export interface PageSettings {
   language: string;
   seoTitle: string;
   seoDescription: string;
+  htmlPageMode?: boolean;
+  customHtml?: string;
+  smartTrackingKey?: string;
 }
 
 export const DEFAULT_PAGE_SETTINGS: PageSettings = {
@@ -448,6 +452,38 @@ export function buildAllTemplates(): GeneratedTemplate[] {
   return list;
 }
 
+export function parseCustomHtmlForPublish(
+  rawHtml: string,
+  smartTrackingKey?: string,
+): { html: string; css: string } {
+  let doc = String(rawHtml || "");
+  // Strip executable script tags for safe hosting; pp-track.js handles tracking
+  doc = doc.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
+
+  // Rewrite Smart Tracking key hrefs to data-pb-join="true"
+  if (smartTrackingKey && smartTrackingKey.trim()) {
+    const escapedKey = smartTrackingKey.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const attrRe = new RegExp(`href=(["'])${escapedKey}\\1`, "gi");
+    doc = doc.replace(attrRe, 'href="#join" data-pb-join="true"');
+  }
+
+  // Extract <style> blocks into css
+  const styles: string[] = [];
+  doc = doc.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_m, inner) => {
+    styles.push(String(inner || ""));
+    return "";
+  });
+
+  // If full HTML document, extract <body> inner HTML
+  const bodyMatch = doc.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const bodyHtml = bodyMatch ? bodyMatch[1] : doc;
+
+  return {
+    html: bodyHtml.trim(),
+    css: styles.join("\n").trim(),
+  };
+}
+
 function escHtml(s: unknown): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
@@ -507,20 +543,42 @@ export function renderBlocksToHtml(
       switch (b.kind) {
         case "eyebrow":
           return `<div class="pp-eyebrow" style="text-align:${escHtml(p.align || "center")}">${escHtml(p.text)}</div>`;
-        case "heading":
-          return `<h1 style="font-size:clamp(30px,5vw,48px);text-align:${escHtml(p.align || "center")}">${escHtml(p.text)}</h1>`;
-        case "text":
-          return `<p class="${p.muted ? "pp-muted" : ""}" style="text-align:${escHtml(p.align || "center")};margin:0 0 18px;opacity:${p.muted ? "0.6" : "0.85"}">${escHtml(p.text)}</p>`;
+        case "heading": {
+          const tag = ["h1", "h2", "h3", "h4", "h5", "h6"].includes(String(p.headingLevel || "h1"))
+            ? String(p.headingLevel || "h1")
+            : "h1";
+          const fz = p.fontSize ? `${Number(p.fontSize)}px` : "clamp(30px,5vw,48px)";
+          const fw = p.fontWeight ? `;font-weight:${escHtml(p.fontWeight)}` : "";
+          const tc = p.textColor ? `;color:${escHtml(p.textColor)}` : "";
+          const tt = p.textTransform ? `;text-transform:${escHtml(p.textTransform)}` : "";
+          return `<${tag} style="font-size:${fz};text-align:${escHtml(p.align || "center")}${fw}${tc}${tt}">${escHtml(p.text)}</${tag}>`;
+        }
+        case "text": {
+          const fz = p.fontSize ? `font-size:${Number(p.fontSize)}px;` : "";
+          const fw = p.fontWeight ? `font-weight:${escHtml(p.fontWeight)};` : "";
+          const tc = p.textColor ? `color:${escHtml(p.textColor)};` : "";
+          const tt = p.textTransform ? `text-transform:${escHtml(p.textTransform)};` : "";
+          return `<p class="${p.muted ? "pp-muted" : ""}" style="${fz}${fw}${tc}${tt}text-align:${escHtml(p.align || "center")};margin:0 0 18px;opacity:${p.muted ? "0.6" : "0.85"}">${escHtml(p.text)}</p>`;
+        }
         case "bullets": {
           const items = Array.isArray(p.items) ? p.items : [];
-          return `<ul class="pp-bullets">${items.map((it) => `<li>✓ ${escHtml(it)}</li>`).join("")}</ul>`;
+          const listTag = p.listType === "ol" ? "ol" : "ul";
+          return `<${listTag} class="pp-bullets">${items.map((it, idx) => `<li>${listTag === "ol" ? `${idx + 1}. ` : "✓ "}${escHtml(it)}</li>`).join("")}</${listTag}>`;
         }
         case "content-box":
-          return `<div class="pp-box"><h3 style="margin:0 0 8px;color:#18181b">${escHtml(p.title || "Highlight")}</h3><p style="margin:0;opacity:.8">${escHtml(p.text || "")}</p></div>`;
+          return `<div class="pp-box">${p.imageUrl ? `<img src="${escHtml(p.imageUrl)}" alt="" style="max-width:100%;border-radius:10px;margin-bottom:12px" />` : ""}<h3 style="margin:0 0 8px;color:#18181b">${escHtml(p.title || "Highlight")}</h3><p style="margin:0;opacity:.8">${escHtml(p.text || "")}</p></div>`;
         case "join-button":
-          return `<div style="margin:24px 0"><a href="#join" data-pb-join="true" class="pp-join-btn" style="background:${escHtml(p.bgColor || "#ea580c")};color:${escHtml(p.textColor || "#ffffff")}"><span>${escHtml(p.label || "Join Telegram Channel")} →</span>${p.sublabel ? `<span class="pp-join-sub">${escHtml(p.sublabel)}</span>` : ""}</a></div>`;
-        case "button":
-          return `<div style="margin:20px 0"><a href="${escHtml(p.href || "#")}" class="pp-join-btn" style="background:${escHtml(p.bgColor || "#18181b")};color:${escHtml(p.textColor || "#ffffff")}">${escHtml(p.label || "Learn More")}</a></div>`;
+        case "button": {
+          const isTracked = b.kind === "join-button" ? p.trackedTelegram !== false : Boolean(p.trackedTelegram);
+          const hrefVal = String(p.href || (isTracked ? "#join" : "#"));
+          const targetAttr = p.newWindow ? ` target="_blank" rel="noopener noreferrer"` : "";
+          const trackedAttr = isTracked ? ` data-pb-join="true"` : "";
+          const iconBeforeSvg = p.iconBefore ? `${renderStudioIconSvg(String(p.iconBefore), 16, "currentColor")} ` : "";
+          const iconAfterSvg = p.iconAfter !== "" ? ` ${renderStudioIconSvg(String(p.iconAfter ?? "ArrowRight"), 16, "currentColor")}` : "";
+          const widthStyle = p.buttonWidth === "fill" ? "width:100%;box-sizing:border-box;" : "";
+          const radStyle = p.borderRadius !== undefined ? `border-radius:${Number(p.borderRadius)}px;` : "";
+          return `<div style="margin:24px 0;text-align:${escHtml(p.align || "center")}"><a href="${escHtml(hrefVal)}"${targetAttr}${trackedAttr} class="pp-join-btn" style="${widthStyle}${radStyle}background:${escHtml(p.bgColor || (b.kind === "join-button" ? "#ea580c" : "#18181b"))};color:${escHtml(p.textColor || "#ffffff")}"><span style="display:inline-flex;align-items:center;gap:8px">${iconBeforeSvg}<span>${escHtml(p.label || (b.kind === "join-button" ? "Join Telegram Channel" : "Learn More"))}</span>${iconAfterSvg}</span>${p.sublabel ? `<span class="pp-join-sub">${escHtml(p.sublabel)}</span>` : ""}</a></div>`;
+        }
         case "image":
           return p.src
             ? `<div style="margin:18px 0"><img src="${escHtml(p.src)}" alt="${escHtml(p.alt || "")}" style="max-width:100%;border-radius:16px;height:auto" /></div>`
@@ -534,7 +592,7 @@ export function renderBlocksToHtml(
             ? `<div style="margin:18px 0"><audio controls src="${escHtml(p.src)}" style="width:100%"></audio></div>`
             : "";
         case "icon":
-          return `<div style="margin:14px 0;font-size:32px;font-weight:800">${escHtml(p.label || "★")}</div>`;
+          return `<div style="margin:14px 0;color:${escHtml(p.iconColor || "inherit")};text-align:${escHtml(p.align || "center")}">${renderStudioIconSvg(String(p.label || "Star"), Number(p.iconSize || 32), escHtml(p.iconColor || "currentColor"))}</div>`;
         case "carousel": {
           const slides = Array.isArray(p.slides) ? (p.slides as string[]) : ["Slide 1", "Slide 2", "Slide 3"];
           return `<div class="pp-carousel">${slides.map((sl) => `<figure><strong>${escHtml(sl)}</strong></figure>`).join("")}</div>`;
@@ -572,7 +630,7 @@ export function renderBlocksToHtml(
           return `<div class="pp-faq">${qs.map((item) => `<details><summary>${escHtml(item.q)}</summary><p style="margin:8px 0 0;opacity:.8">${escHtml(item.a)}</p></details>`).join("")}</div>`;
         }
         case "divider":
-          return `<hr style="border:0;border-top:1px solid rgba(148,163,184,0.3);margin:24px 0" />`;
+          return `<hr style="width:${Number(p.lineWidth || 100)}%;border:0;border-top:${Number(p.lineThickness || 1)}px ${escHtml(p.lineStyle || "solid")} ${escHtml(p.lineColor || "rgba(148,163,184,0.3)")};margin:24px auto" />`;
         case "spacer":
           return `<div style="height:${Number(p.height || 24)}px"></div>`;
         case "raw-html":

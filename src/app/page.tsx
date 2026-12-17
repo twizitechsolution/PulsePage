@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthPanel } from "@/components/AuthPanel";
+import { HelpWidget } from "@/components/HelpWidget";
 import { apiFetch, setClientCsrf } from "@/lib/client-api";
 import { PLANS } from "@/lib/plans";
 
@@ -477,7 +478,7 @@ export default function HomePage() {
             </p>
           </div>
           <Link
-            href={user ? "/support" : "/signup"}
+            href="/support"
             className="inline-flex items-center gap-2 rounded-full bg-[#EA580C] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#C2410C]"
           >
             <Mail className="h-4 w-4" /> Contact Support
@@ -504,7 +505,7 @@ export default function HomePage() {
 
       {/* Auth Modal */}
       {authModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="relative w-full max-w-md rounded-2xl border border-[#EBE7E0] bg-white p-6 shadow-2xl">
             <button
               type="button"
@@ -521,6 +522,8 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      <HelpWidget user={user} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/client-api";
-import { Users, MousePointerClick, Send, CheckCircle2, ArrowRight, Plus, Edit3 } from "lucide-react";
+import { Users, MousePointerClick, Send, CheckCircle2, Circle, ArrowRight, Plus, Edit3 } from "lucide-react";
 import { TrendChart } from "@/components/ui/TrendChart";
 
 interface AnalyticsData {
@@ -60,7 +60,7 @@ export default function DashboardPage() {
                   Workspace Overview
                 </h1>
                 <p className="mt-0.5 text-xs text-[var(--pp-muted)]">
-                  Welcome back, {me.user?.name || "Creator"} · Conversion performance for the last {days} days.
+                  Welcome back, {me.user?.name || "Creator"} · Conversion performance for {days === 1 ? "today" : `the last ${days} days`}.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -181,8 +181,9 @@ export default function DashboardPage() {
                       href={item.href}
                       className="flex items-center justify-between rounded-xl border border-[var(--pp-border)] px-3 py-2.5 transition hover:bg-[var(--pp-surface-subtle)]"
                     >
-                      <span className={item.done ? "line-through text-[var(--pp-muted)]" : "font-semibold text-[var(--pp-ink)]"}>
-                        {item.done ? "✓ " : "○ "} {item.label}
+                      <span className={`inline-flex items-center gap-2 ${item.done ? "line-through text-[var(--pp-muted)]" : "font-semibold text-[var(--pp-ink)]"}`}>
+                        {item.done ? <CheckCircle2 className="h-3.5 w-3.5 text-[var(--pp-success)]" /> : <Circle className="h-3.5 w-3.5 text-[var(--pp-muted)]" />}
+                        <span>{item.label}</span>
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-[var(--pp-muted)]" />
                     </Link>

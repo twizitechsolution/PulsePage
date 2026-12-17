@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext, logAudit, verifyCsrf } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { renderBlocksToHtml, EditorBlock, PageSettings } from "@/lib/templates-catalog";
+import { renderBlocksToHtml, parseCustomHtmlForPublish, EditorBlock, PageSettings } from "@/lib/templates-catalog";
 import { getEffectiveTrackingSlots } from "@/lib/plans";
 
 export async function GET(
@@ -95,7 +95,10 @@ export async function PUT(
     }
   }
 
-  const rendered = renderBlocksToHtml(blocks, pageSettings);
+  const rendered =
+    pageSettings.htmlPageMode && typeof pageSettings.customHtml === "string"
+      ? parseCustomHtmlForPublish(pageSettings.customHtml, pageSettings.smartTrackingKey)
+      : renderBlocksToHtml(blocks, pageSettings);
 
   const updated = await prisma.landingPage.update({
     where: { id: existing.id },

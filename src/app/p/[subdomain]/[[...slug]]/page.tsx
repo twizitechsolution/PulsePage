@@ -1,5 +1,30 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Script from "next/script";
 import { prisma } from "@/lib/prisma";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ subdomain: string; slug?: string[] }>;
+}): Promise<Metadata> {
+  const { subdomain, slug } = await params;
+  const pageSlug = slug?.[0] || "";
+  const sub = await prisma.subdomain.findUnique({ where: { name: subdomain.toLowerCase() } });
+  if (!sub) return { title: "Page Not Found" };
+
+  const page = await prisma.landingPage.findFirst({
+    where: { subdomainId: sub.id, slug: pageSlug, status: "PUBLISHED" },
+    select: { name: true, pageSettings: true },
+  });
+  if (!page) return { title: "Page Not Found" };
+
+  const settings = (page.pageSettings || {}) as { seoTitle?: string; seoDescription?: string };
+  return {
+    title: settings.seoTitle || page.name,
+    description: settings.seoDescription || undefined,
+  };
+}
 
 export default async function PublishedLandingPage({
   params,
@@ -39,23 +64,19 @@ export default async function PublishedLandingPage({
     instantRedirect: page.instantRedirect,
   });
 
+  const css = page.publishedCss || page.css;
+  const html = page.publishedHtml || page.html;
+
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{page.name}</title>
-        <style dangerouslySetInnerHTML={{ __html: page.publishedCss || page.css }} />
-      </head>
-      <body>
-        <div dangerouslySetInnerHTML={{ __html: page.publishedHtml || page.html }} />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.PULSEPAGE_RUNTIME = ${runtimeConfig};`,
-          }}
-        />
-        <script src="/pp-track.js" defer />
-      </body>
-    </html>
+    <>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <Script
+        id="pp-runtime-cfg"
+        strategy="afterInteractive"
+        dangerouslySetInnerHTML={{ __html: `window.PULSEPAGE_RUNTIME = ${runtimeConfig};` }}
+      />
+      <Script src="/pp-track.js" strategy="afterInteractive" />
+    </>
   );
 }

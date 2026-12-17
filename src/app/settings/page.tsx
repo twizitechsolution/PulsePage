@@ -16,6 +16,7 @@ export default function SettingsPage() {
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
 
   return (
@@ -43,6 +44,10 @@ export default function SettingsPage() {
 
         async function changePassword(e: React.FormEvent) {
           e.preventDefault();
+          if (newPassword !== confirmPassword) {
+            toast("New password and confirmation do not match.", "error");
+            return;
+          }
           setSaving(true);
           try {
             const res = await apiFetch<{ message: string }>("/api/profile/password", {
@@ -51,6 +56,7 @@ export default function SettingsPage() {
             });
             setCurrentPassword("");
             setNewPassword("");
+            setConfirmPassword("");
             toast(res.message, "success");
           } catch (error) {
             toast(error instanceof Error ? error.message : "Failed to update password", "error");
@@ -205,6 +211,19 @@ export default function SettingsPage() {
                           minLength={10}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
+                          className="w-full rounded-lg border border-[var(--pp-border-strong)] bg-[var(--pp-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--pp-accent)]"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-[var(--pp-ink-secondary)]">
+                          Confirm New Password
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={10}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
                           className="w-full rounded-lg border border-[var(--pp-border-strong)] bg-[var(--pp-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--pp-accent)]"
                         />
                       </div>

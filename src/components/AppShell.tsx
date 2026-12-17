@@ -21,9 +21,14 @@ import {
   Sun,
   Menu,
   X,
+  LayoutGrid,
+  ShieldCheck,
+  Briefcase,
+  Trash2,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { CreatePageModal } from "./CreatePageModal";
+import { HelpWidget } from "./HelpWidget";
 import { apiFetch, setClientCsrf } from "@/lib/client-api";
 
 export interface MePayload {
@@ -124,7 +129,7 @@ export function AppShell({
   }
 
   const ws = me.workspace;
-  const pagePct = ws.pageLimit >= 1000 ? 15 : Math.min(100, Math.round((ws.pageCount / Math.max(1, ws.pageLimit)) * 100));
+  const pagePct = ws.pageLimit >= 1000 ? 0 : Math.min(100, Math.round((ws.pageCount / Math.max(1, ws.pageLimit)) * 100));
   const trackPct = ws.trackingSlots > 0 ? Math.min(100, Math.round((ws.trackingUsed / ws.trackingSlots) * 100)) : 0;
 
   const navGroups = [
@@ -133,6 +138,7 @@ export function AppShell({
       items: [
         { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
         { href: "/pages", label: "Landing pages", icon: FileText, badge: String(ws.pageCount) },
+        { href: "/templates", label: "Templates", icon: LayoutGrid },
         {
           href: "/connections",
           label: "Smart Tracking",
@@ -140,6 +146,7 @@ export function AppShell({
           badge: `${ws.trackingUsed}/${ws.trackingSlots}`,
         },
         { href: "/analytics", label: "Analytics", icon: BarChart3 },
+        { href: "/trash", label: "Deleted items", icon: Trash2 },
       ],
     },
     {
@@ -148,6 +155,8 @@ export function AppShell({
         { href: "/meta-ads", label: "Meta Ads accounts", icon: Megaphone },
         { href: "/agency-accounts", label: "Agency ad accounts", icon: Building2 },
         { href: "/subdomains", label: "Domains", icon: Globe },
+        { href: "/review-creative", label: "Review creative", icon: ShieldCheck },
+        { href: "/hire-expert", label: "Hire ad expert", icon: Briefcase },
       ],
     },
     {
@@ -175,6 +184,7 @@ export function AppShell({
           </Link>
           <button
             type="button"
+            aria-label="Close navigation menu"
             onClick={() => setMobileMenu(false)}
             className="rounded-lg p-1 text-[var(--pp-muted)] lg:hidden"
           >
@@ -290,6 +300,7 @@ export function AppShell({
           <div className="flex items-center gap-3">
             <button
               type="button"
+              aria-label="Open navigation menu"
               onClick={() => setMobileMenu(true)}
               className="rounded-lg border border-[var(--pp-border)] p-1.5 text-[var(--pp-muted)] lg:hidden"
             >
@@ -327,6 +338,7 @@ export function AppShell({
       </div>
 
       <CreatePageModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <HelpWidget user={me.user} />
     </div>
   );
 }

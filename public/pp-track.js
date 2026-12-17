@@ -62,8 +62,24 @@
     window.fbq("track", "PageView");
   }
 
-  // 3. Intercept Telegram Join Button clicks -> mint unique invite link
-  async function handleJoin() {
+  function showJoinNotice(msg) {
+    var existing = document.getElementById("pp-join-notice");
+    if (existing) existing.remove();
+    var box = document.createElement("div");
+    box.id = "pp-join-notice";
+    box.textContent = msg;
+    box.style.cssText =
+      "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:99999;background:#18181B;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-family:system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,0.25);";
+    document.body.appendChild(box);
+    setTimeout(function () {
+      if (box.parentNode) box.parentNode.removeChild(box);
+    }, 3500);
+  }
+
+  // 3. Intercept Telegram Join Button clicks -> mint unique invite link or fallback to Target URL
+  async function handleJoin(btn) {
+    var fallbackHref = btn ? btn.getAttribute("href") : "";
+    var targetBlank = btn ? btn.getAttribute("target") === "_blank" : false;
     try {
       var res = await fetch("/api/public/join-click", {
         method: "POST",
@@ -80,20 +96,32 @@
       });
       var data = await res.json();
       if (data && data.inviteLink) {
-        location.href = data.inviteLink;
+        if (targetBlank) window.open(data.inviteLink, "_blank", "noopener,noreferrer");
+        else location.href = data.inviteLink;
+      } else if (fallbackHref && fallbackHref !== "#join" && fallbackHref !== "#") {
+        if (targetBlank) window.open(fallbackHref, "_blank", "noopener,noreferrer");
+        else location.href = fallbackHref;
+      } else {
+        showJoinNotice((data && data.message) || "Telegram channel is not connected to this page yet.");
       }
-    } catch (e) {}
+    } catch (e) {
+      if (fallbackHref && fallbackHref !== "#join" && fallbackHref !== "#") {
+        location.href = fallbackHref;
+      } else {
+        showJoinNotice("Unable to open Telegram invite link right now.");
+      }
+    }
   }
 
   document.addEventListener("click", function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest("[data-pb-join]") : null;
     if (!btn) return;
     ev.preventDefault();
-    handleJoin();
+    handleJoin(btn);
   });
 
   if (cfg.instantRedirect && cfg.trackingMode === "TELEGRAM") {
-    handleJoin();
+    handleJoin(null);
   }
 
   // 4. Evergreen countdown widgets

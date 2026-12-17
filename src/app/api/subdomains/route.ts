@@ -68,3 +68,29 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ subdomain: sub }, { status: 201 });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!verifyCsrf(req, auth.csrfToken)) {
+    return NextResponse.json({ error: "Invalid CSRF token" }, { status: 403 });
+  }
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Subdomain ID required" }, { status: 400 });
+
+  const sub = await prisma.subdomain.findFirst({
+    where: { id, workspaceId: auth.workspace.id },
+    include: { _count: { select: { pages: true } } },
+  });
+  if (!sub) return NextResponse.json({ error: "Subdomain not found" }, { status: 404 });
+  if (sub._count.pages > 0) {
+    return NextResponse.json(
+      { error: "Remove or reassign pages using this subdomain before deleting it." },
+      { status: 400 },
+    );
+  }
+
+  await prisma.subdomain.delete({ where: { id: sub.id } });
+  return NextResponse.json({ ok: true });
+}

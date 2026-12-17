@@ -86,10 +86,10 @@ export async function POST(req: NextRequest) {
   }
 
   let blocks: unknown = [
-    { id: "blk-1", kind: "eyebrow", props: { text: "⚡ COMMUNITY" } },
+    { id: "blk-1", kind: "eyebrow", props: { text: "COMMUNITY" } },
     { id: "blk-2", kind: "heading", props: { text: parsed.data.name, align: "center" } },
     { id: "blk-3", kind: "text", props: { text: "Tell visitors why they should join your Telegram channel.", align: "center" } },
-    { id: "blk-4", kind: "join-button", props: { label: "Join Telegram Channel", sublabel: "Verified Join Request", bgColor: "#4f46e5", textColor: "#ffffff" } },
+    { id: "blk-4", kind: "join-button", props: { label: "Join Telegram Channel", sublabel: "Verified Join Request", href: "", trackedTelegram: true, iconAfter: "ArrowRight", bgColor: "#ea580c", textColor: "#ffffff" } },
   ];
   let pageSettings: unknown = DEFAULT_PAGE_SETTINGS;
   let html = "";

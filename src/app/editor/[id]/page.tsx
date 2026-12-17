@@ -51,14 +51,15 @@ import {
   HelpCircle,
   Send,
   LayoutTemplate,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
+  FolderOpen,
+  Upload,
 } from "lucide-react";
-import { apiFetch, setClientCsrf } from "@/lib/client-api";
+import { apiFetch, ensureClientCsrf, setClientCsrf } from "@/lib/client-api";
 import { DEFAULT_PAGE_SETTINGS, EditorBlock, EditorBlockKind, PageSettings, renderBlocksToHtml } from "@/lib/templates-catalog";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useToast } from "@/components/ui/ToastProvider";
+import { InspectorPanel } from "@/components/editor/InspectorPanel";
+import { StudioIcon } from "@/lib/studio-icons";
 
 interface PageData {
   id: string;
@@ -95,7 +96,7 @@ const ELEMENT_GROUPS: {
     group: "Text",
     items: [
       { kind: "text", label: "Text", icon: Type, defaultProps: { text: "Write your text here.", align: "center" } },
-      { kind: "headline" as EditorBlockKind, label: "Headline", icon: Heading1, defaultProps: { text: "Your headline goes here", align: "center" } },
+      { kind: "heading", label: "Headline", icon: Heading1, defaultProps: { text: "Your headline goes here", headingLevel: "h1", align: "center" } },
       { kind: "bullets", label: "Bulleted list", icon: List, defaultProps: { items: ["Your first point", "Your second point", "Your third point"] } },
       { kind: "content-box", label: "Content box", icon: Square, defaultProps: { title: "Key Highlight", text: "Add focused callout copy inside this box." } },
     ],
@@ -106,7 +107,7 @@ const ELEMENT_GROUPS: {
       { kind: "image", label: "Image", icon: ImageIcon, defaultProps: { src: "", alt: "Banner" } },
       { kind: "video", label: "Video", icon: Video, defaultProps: { src: "" } },
       { kind: "audio", label: "Audio", icon: AudioLines, defaultProps: { src: "" } },
-      { kind: "icon", label: "Icon", icon: Star, defaultProps: { label: "★" } },
+      { kind: "icon", label: "Icon", icon: Star, defaultProps: { label: "Star", iconSize: 40 } },
       { kind: "carousel", label: "Carousel", icon: GalleryHorizontalEnd, defaultProps: { slides: ["Slide 1 · Swipe to view", "Slide 2 · Community highlights", "Slide 3 · Join today"] } },
     ],
   },
@@ -123,10 +124,10 @@ const ELEMENT_GROUPS: {
   {
     group: "Form",
     items: [
-      { kind: "join-button", label: "Telegram Join", icon: Send, defaultProps: { label: "Join free Telegram", sublabel: "Request to join · Opens in Telegram", bgColor: "#ea580c", textColor: "#ffffff" } },
+      { kind: "join-button", label: "Telegram Join", icon: Send, defaultProps: { label: "Join free Telegram", sublabel: "Request to join · Opens in Telegram", href: "", trackedTelegram: true, buttonAction: "open_url", newWindow: false, iconBefore: "", iconAfter: "ArrowRight", bgColor: "#ea580c", textColor: "#ffffff" } },
       { kind: "form", label: "Form", icon: ClipboardList, defaultProps: { title: "Stay in the loop", submitLabel: "Subscribe", action: "#" } },
-      { kind: "form-input", label: "Form input", icon: TextCursorInput, defaultProps: { label: "Your answer", placeholder: "Enter your answer" } },
-      { kind: "button", label: "Button", icon: MousePointerClick, defaultProps: { label: "Click here", href: "#", bgColor: "#18181b", textColor: "#ffffff" } },
+      { kind: "form-input", label: "Form input", icon: TextCursorInput, defaultProps: { label: "Your answer", fieldName: "field", fieldType: "text", placeholder: "Enter your answer", required: false } },
+      { kind: "button", label: "Button", icon: MousePointerClick, defaultProps: { label: "Click here", sublabel: "", href: "#", trackedTelegram: false, buttonAction: "open_url", newWindow: false, iconBefore: "", iconAfter: "ArrowRight", bgColor: "#18181b", textColor: "#ffffff" } },
       { kind: "checkbox", label: "Checkbox", icon: CheckSquare, defaultProps: { label: "I agree to receive these updates." } },
     ],
   },
@@ -257,6 +258,8 @@ export default function EditorPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const [htmlFolderOpen, setHtmlFolderOpen] = useState(false);
+  const [htmlDraft, setHtmlDraft] = useState("");
 
   // Tracking form
   const [connections, setConnections] = useState<ConnectionItem[]>([]);
@@ -268,13 +271,32 @@ export default function EditorPage() {
 
   // History & Custom Domain
   const [versions, setVersions] = useState<{ id: string; versionNum: number; createdAt: string }[]>([]);
+  const [subdomainsList, setSubdomainsList] = useState<{ id: string; name: string }[]>([]);
+  const [addrSubId, setAddrSubId] = useState("");
+  const [addrSlug, setAddrSlug] = useState("");
   const [customHost, setCustomHost] = useState("");
   const [domainInfo, setDomainInfo] = useState<{
     host: string;
     status: string;
+    lastError?: string | null;
     records: { type: string; purpose: string; name: string; value: string }[];
   } | null>(null);
   const [domainLocked, setDomainLocked] = useState(false);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setTrackingOpen(false);
+        setSettingsOpen(false);
+        setHistoryOpen(false);
+        setPreviewOpen(false);
+        setPublishedUrl(null);
+        setHtmlFolderOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   function commitBlocks(next: EditorBlock[]) {
     setPast((p) => [...p.slice(-29), blocks]);
@@ -309,7 +331,13 @@ export default function EditorPage() {
   async function uploadMediaFile(file: File) {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/media", { method: "POST", credentials: "same-origin", body: form });
+    const token = await ensureClientCsrf();
+    const res = await fetch("/api/media", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: token ? { "X-CSRF-Token": token } : undefined,
+      body: form,
+    });
     const data = await res.json();
     if (!res.ok) {
       toast(data.error || "Upload failed", "error");
@@ -353,14 +381,16 @@ export default function EditorPage() {
     connectionId: string;
     instantRedirect: boolean;
     allowMetaTools: boolean;
+    pageSettings: PageSettings;
   }>) {
     setSaveState("Saving...");
+    const nextSettings = overrides?.pageSettings ?? settings;
     const res = await apiFetch<{ page: PageData }>(`/api/pages/${id}`, {
       method: "PUT",
       body: {
         name,
         blocks,
-        pageSettings: settings,
+        pageSettings: nextSettings,
         trackingMode: overrides?.trackingMode ?? trackingMode,
         pixelId: overrides?.pixelId ?? pixelId,
         connectionId: overrides?.connectionId ?? connectionId,
@@ -370,6 +400,37 @@ export default function EditorPage() {
     });
     setPage(res.page);
     setSaveState("All changes saved");
+  }
+
+  async function toggleHtmlPageMode() {
+    const next = !settings.htmlPageMode;
+    if (next) {
+      const ok = window.confirm(
+        "Switch this page from Drag & Drop to HTML page?\n• The drag & drop editor closes and you upload or edit your own index.html.\n• Your drag & drop design is saved and comes back if you switch HTML page off.",
+      );
+      if (!ok) return;
+    }
+    const nextSettings: PageSettings = { ...settings, htmlPageMode: next };
+    setSettings(nextSettings);
+    await handleSave({ pageSettings: nextSettings });
+    toast(next ? "Switched to HTML page mode." : "Switched back to Drag & Drop editor.", "info");
+  }
+
+  async function generateSmartTrackingKey() {
+    const key = `#pp-track-${Math.random().toString(36).slice(2, 10)}`;
+    const nextSettings: PageSettings = { ...settings, smartTrackingKey: key };
+    setSettings(nextSettings);
+    await handleSave({ pageSettings: nextSettings });
+    toast("Smart Tracking link generated!", "success");
+  }
+
+  async function saveCustomHtml(e: React.FormEvent) {
+    e.preventDefault();
+    const nextSettings: PageSettings = { ...settings, htmlPageMode: true, customHtml: htmlDraft };
+    setSettings(nextSettings);
+    await handleSave({ pageSettings: nextSettings });
+    setHtmlFolderOpen(false);
+    toast("index.html saved!", "success");
   }
 
   async function handlePublish() {
@@ -417,10 +478,49 @@ export default function EditorPage() {
   }
 
   async function openSettingsModal() {
-    const dom = await apiFetch<{ domain: typeof domainInfo; locked: boolean }>(`/api/pages/${id}/domain`);
+    const [dom, subs] = await Promise.all([
+      apiFetch<{ domain: typeof domainInfo; locked: boolean }>(`/api/pages/${id}/domain`),
+      apiFetch<{ subdomains: { id: string; name: string }[] }>("/api/subdomains"),
+    ]);
     setDomainInfo(dom.domain);
     setDomainLocked(dom.locked);
+    setSubdomainsList(subs.subdomains);
+    if (page) {
+      setAddrSubId(page.subdomain.id);
+      setAddrSlug(page.slug);
+    }
     setSettingsOpen(true);
+  }
+
+  async function savePageAddress() {
+    try {
+      const res = await apiFetch<{ subdomain: string; slug: string; url: string }>(`/api/pages/${id}/address`, {
+        method: "PATCH",
+        body: { subdomainId: addrSubId, slug: addrSlug },
+      });
+      if (page) {
+        setPage({ ...page, slug: res.slug, subdomain: { id: addrSubId, name: res.subdomain } });
+      }
+      toast("Page address updated.", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to update address", "error");
+    }
+  }
+
+  async function verifyCustomDomain() {
+    try {
+      const res = await apiFetch<{ domain: typeof domainInfo }>(`/api/pages/${id}/domain/verify`, { method: "POST" });
+      setDomainInfo(res.domain);
+      toast("Domain verified & SSL active!", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "DNS verification failed", "error");
+    }
+  }
+
+  async function removeCustomDomain() {
+    await apiFetch(`/api/pages/${id}/domain`, { method: "DELETE" });
+    setDomainInfo(null);
+    toast("Custom domain removed.", "info");
   }
 
   async function addCustomDomain() {
@@ -504,11 +604,15 @@ export default function EditorPage() {
   const previewSrcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${renderedPreview.css}</style></head><body>${renderedPreview.html}</body></html>`;
 
   return (
-    <div className="flex h-screen flex-col bg-[var(--pp-bg)] text-[var(--pp-ink)]">
+    <div className="flex h-screen flex-col overflow-x-hidden bg-[var(--pp-bg)] text-[var(--pp-ink)]">
       {/* Studio Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pp-border)] bg-[var(--pp-surface)] px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <Link href="/pages" className="rounded-lg p-1.5 text-[var(--pp-muted)] hover:bg-[var(--pp-surface-subtle)] hover:text-[var(--pp-ink)]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <Link
+            href="/pages"
+            aria-label="Back to landing pages"
+            className="rounded-lg p-1.5 text-[var(--pp-muted)] hover:bg-[var(--pp-surface-subtle)] hover:text-[var(--pp-ink)]"
+          >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <BrandLogo className="hidden sm:inline-flex" />
@@ -519,7 +623,7 @@ export default function EditorPage() {
               setName(e.target.value);
               setSaveState("Unsaved changes");
             }}
-            className="rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold outline-none hover:border-[var(--pp-border)] focus:border-[var(--pp-accent)] focus:bg-[var(--pp-surface)]"
+            className="min-w-0 max-w-[180px] rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold outline-none hover:border-[var(--pp-border)] focus:border-[var(--pp-accent)] focus:bg-[var(--pp-surface)] sm:max-w-xs"
           />
           <span
             className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
@@ -533,21 +637,46 @@ export default function EditorPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.htmlPageMode)}
+            onClick={toggleHtmlPageMode}
+            title="Off = drag & drop page (default). On = upload your own index.html."
+            className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
+          >
+            <span
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                settings.htmlPageMode ? "bg-[var(--pp-accent)]" : "bg-slate-300"
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                  settings.htmlPageMode ? "translate-x-4" : "translate-x-1"
+                }`}
+              />
+            </span>
+            <span>HTML page</span>
+          </button>
           <span className="mr-1 text-xs text-[var(--pp-muted)]">{saveState}</span>
-          <button
-            type="button"
-            onClick={openSettingsModal}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
-          >
-            <Settings className="h-3.5 w-3.5" /> Page settings
-          </button>
-          <button
-            type="button"
-            onClick={openHistory}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
-          >
-            <History className="h-3.5 w-3.5" /> History
-          </button>
+          {!settings.htmlPageMode && (
+            <>
+              <button
+                type="button"
+                onClick={openSettingsModal}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
+              >
+                <Settings className="h-3.5 w-3.5" /> Page settings
+              </button>
+              <button
+                type="button"
+                onClick={openHistory}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
+              >
+                <History className="h-3.5 w-3.5" /> History
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={openTracking}
@@ -555,13 +684,15 @@ export default function EditorPage() {
           >
             <Zap className="h-3.5 w-3.5" /> Tracking
           </button>
-          <button
-            type="button"
-            onClick={() => setPreviewOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
-          >
-            <Eye className="h-3.5 w-3.5" /> Preview
-          </button>
+          {!settings.htmlPageMode && (
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
+            >
+              <Eye className="h-3.5 w-3.5" /> Preview
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleSave().then(() => toast("Draft saved.", "success"))}
@@ -579,9 +710,118 @@ export default function EditorPage() {
         </div>
       </header>
 
+      {settings.htmlPageMode ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+          <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-[var(--pp-border)] bg-[var(--pp-surface)] p-5 md:w-80 md:border-r md:border-b-0">
+            <div>
+              <h2 className="text-base font-extrabold text-[var(--pp-ink)]">HTML landing page</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--pp-muted)]">
+                Upload or edit your own <code className="rounded bg-[var(--pp-surface-subtle)] px-1">index.html</code>. Smart Tracking works on the button that uses your tracking link.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--pp-border)] p-4 text-xs">
+              <div className="flex items-center gap-2 font-bold">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pp-accent-soft)] text-[11px] font-bold text-[var(--pp-accent)]">1</span>
+                <span>Your public folder</span>
+              </div>
+              <p className="mt-2 text-[var(--pp-muted)]">
+                {settings.customHtml
+                  ? `index.html saved (${Math.max(1, Math.round(settings.customHtml.length / 1024))} KB).`
+                  : "No files yet. Upload index.html or write custom HTML + CSS."}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setHtmlDraft(settings.customHtml || "");
+                  setHtmlFolderOpen(true);
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[var(--pp-accent)] px-3.5 py-2 text-xs font-bold text-white hover:bg-[var(--pp-accent-hover)]"
+              >
+                <FolderOpen className="h-3.5 w-3.5" /> Open public folder
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--pp-border)] p-4 text-xs">
+              <div className="flex items-center gap-2 font-bold">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pp-accent-soft)] text-[11px] font-bold text-[var(--pp-accent)]">2</span>
+                <span>Smart Tracking link</span>
+              </div>
+              <p className="mt-2 text-[var(--pp-muted)]">
+                Use this link as the <code className="rounded bg-[var(--pp-surface-subtle)] px-1">href</code> of the button that should open Telegram with Smart Tracking. Other buttons with other links stay normal links.
+              </p>
+              {settings.smartTrackingKey && (
+                <div className="mt-2.5 flex items-center gap-1.5">
+                  <input
+                    readOnly
+                    value={settings.smartTrackingKey}
+                    className="min-w-0 flex-1 rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface-subtle)] px-2.5 py-1.5 font-mono text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(settings.smartTrackingKey || "");
+                      toast("Copied tracking link!", "success");
+                    }}
+                    className="rounded-lg border border-[var(--pp-border)] px-2.5 py-1.5 font-semibold hover:bg-[var(--pp-surface-subtle)]"
+                  >
+                    Copy
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={generateSmartTrackingKey}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[var(--pp-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)]"
+              >
+                <Zap className="h-3.5 w-3.5 text-[var(--pp-accent)]" /> {settings.smartTrackingKey ? "Regenerate key" : "Generate key"}
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--pp-border)] p-4 text-xs">
+              <div className="flex items-center gap-2 font-bold">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pp-accent-soft)] text-[11px] font-bold text-[var(--pp-accent)]">3</span>
+                <span>Turn on tracking &amp; publish</span>
+              </div>
+              <p className="mt-2 leading-relaxed text-[var(--pp-muted)]">
+                Click <strong>Tracking → Smart Tracking</strong> and choose your channel, then <strong>Publish</strong>. Re-upload your <code className="rounded bg-[var(--pp-surface-subtle)] px-1">index.html</code> any time and publish again.
+              </p>
+            </div>
+
+            <details className="rounded-2xl border border-[var(--pp-border)] p-3 text-xs">
+              <summary className="cursor-pointer font-bold">Example button</summary>
+              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-[10.5px] text-slate-100">
+{`<a href="${settings.smartTrackingKey || "#pp-track-key"}"
+   style="display:inline-block;padding:14px 28px;background:#ea580c;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">
+  Join Free Telegram
+</a>`}
+              </pre>
+            </details>
+          </aside>
+
+          <section className="flex flex-1 flex-col items-center justify-center bg-[#f4f1ea] p-6">
+            <div className="w-[340px] max-w-full overflow-hidden rounded-[36px] border-[10px] border-zinc-900 bg-white shadow-2xl">
+              <div className="mx-auto h-5 w-28 rounded-b-2xl bg-zinc-900" />
+              {settings.customHtml ? (
+                <iframe
+                  title="HTML Mobile Preview"
+                  sandbox="allow-same-origin"
+                  srcDoc={settings.customHtml}
+                  className="h-[560px] w-full border-0 bg-white"
+                />
+              ) : (
+                <div className="flex h-[560px] items-center justify-center p-8 text-center text-xs text-slate-500">
+                  Upload your index.html to see the mobile preview here.
+                </div>
+              )}
+            </div>
+            <p className="mt-3 text-[11px] text-slate-500">Mobile preview · links and tracking are off in this preview</p>
+          </section>
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left Studio Sidebar */}
-        <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--pp-border)] bg-[var(--pp-surface)]">
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-[var(--pp-border)] bg-[var(--pp-surface)] md:flex xl:w-72">
           <div className="border-b border-[var(--pp-border)] px-5 pt-4 pb-3">
             <h2 className="text-sm font-bold text-[var(--pp-ink)]">Build your page</h2>
             <p className="mt-0.5 text-[11px] text-[var(--pp-muted)]">Click an element to add it to the canvas.</p>
@@ -755,8 +995,8 @@ export default function EditorPage() {
         </aside>
 
         {/* Center Responsive Canvas */}
-        <section className="flex flex-1 flex-col overflow-hidden bg-[var(--pp-bg)]">
-          <div className="flex items-center justify-between border-b border-[var(--pp-border)] bg-[var(--pp-surface)] px-4 py-2">
+        <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--pp-bg)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--pp-border)] bg-[var(--pp-surface)] px-4 py-2">
             <div className="inline-flex rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface-subtle)] p-0.5">
               {[
                 { id: "desktop" as const, label: "Desktop", icon: Monitor },
@@ -810,7 +1050,7 @@ export default function EditorPage() {
             </div>
           </div>
 
-          <div className="flex flex-1 justify-center overflow-y-auto p-6">
+          <div className="flex flex-1 justify-center overflow-y-auto p-3 sm:p-6">
             <div
               className="min-h-[640px] w-full rounded-xl border border-[var(--pp-border)] shadow-sm transition-all"
               style={{
@@ -822,7 +1062,7 @@ export default function EditorPage() {
                 color: settings.textColor,
               }}
             >
-              <div className="mx-auto max-w-2xl space-y-3 p-10">
+              <div className="mx-auto max-w-2xl space-y-3 p-4 sm:p-10">
                 {blocks.map((b, idx) => {
                   const isSel = selectedId === b.id;
                   const align = String(b.props.align || "center");
@@ -857,8 +1097,32 @@ export default function EditorPage() {
                       )}
 
                       {b.kind === "eyebrow" && <div className="text-xs font-bold uppercase tracking-widest opacity-80">{String(b.props.text || "")}</div>}
-                      {b.kind === "heading" && <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">{String(b.props.text || "")}</h1>}
-                      {b.kind === "text" && <p className={b.props.muted ? "text-xs opacity-60" : "text-base leading-relaxed opacity-80"}>{String(b.props.text || "")}</p>}
+                      {(b.kind === "heading" || (b.kind as string) === "headline") && (
+                        <h1
+                          className="text-3xl font-extrabold tracking-tight sm:text-5xl"
+                          style={{
+                            fontSize: b.props.fontSize ? `${Number(b.props.fontSize)}px` : undefined,
+                            fontWeight: b.props.fontWeight ? String(b.props.fontWeight) : undefined,
+                            color: b.props.textColor ? String(b.props.textColor) : undefined,
+                            textTransform: (b.props.textTransform as React.CSSProperties["textTransform"]) || undefined,
+                          }}
+                        >
+                          {String(b.props.text || "")}
+                        </h1>
+                      )}
+                      {b.kind === "text" && (
+                        <p
+                          className={b.props.muted ? "text-xs opacity-60" : "text-base leading-relaxed opacity-80"}
+                          style={{
+                            fontSize: b.props.fontSize ? `${Number(b.props.fontSize)}px` : undefined,
+                            fontWeight: b.props.fontWeight ? String(b.props.fontWeight) : undefined,
+                            color: b.props.textColor ? String(b.props.textColor) : undefined,
+                            textTransform: (b.props.textTransform as React.CSSProperties["textTransform"]) || undefined,
+                          }}
+                        >
+                          {String(b.props.text || "")}
+                        </p>
+                      )}
                       {b.kind === "content-box" && (
                         <div className="rounded-xl border border-black/10 bg-white/85 p-5 text-left text-slate-900">
                           <div className="font-bold">{String(b.props.title || "Content Box")}</div>
@@ -868,17 +1132,30 @@ export default function EditorPage() {
                       {b.kind === "bullets" && (
                         <ul className="mx-auto max-w-md space-y-2 text-left text-sm">
                           {(Array.isArray(b.props.items) ? b.props.items : []).map((it, i2) => (
-                            <li key={i2} className="rounded-lg bg-black/5 px-3 py-2 font-medium">✓ {String(it)}</li>
+                            <li key={i2} className="rounded-lg bg-black/5 px-3 py-2 font-medium">
+                              {b.props.listType === "ol" ? `${i2 + 1}. ` : "✓ "}
+                              {String(it)}
+                            </li>
                           ))}
                         </ul>
                       )}
                       {(b.kind === "join-button" || b.kind === "button") && (
                         <div className="py-2">
                           <span
-                            className="inline-flex flex-col items-center rounded-xl px-8 py-3.5 text-sm font-bold shadow-sm"
-                            style={{ backgroundColor: String(b.props.bgColor || "#ea580c"), color: String(b.props.textColor || "#ffffff") }}
+                            className={`inline-flex flex-col items-center rounded-xl px-8 py-3.5 text-sm font-bold shadow-sm ${
+                              b.props.buttonWidth === "fill" ? "w-full" : ""
+                            }`}
+                            style={{
+                              backgroundColor: String(b.props.bgColor || "#ea580c"),
+                              color: String(b.props.textColor || "#ffffff"),
+                              borderRadius: b.props.borderRadius !== undefined ? `${Number(b.props.borderRadius)}px` : undefined,
+                            }}
                           >
-                            <span>{String(b.props.label || "Join free Telegram")} →</span>
+                            <span className="inline-flex items-center gap-2">
+                              {b.props.iconBefore ? <StudioIcon name={String(b.props.iconBefore)} className="h-4 w-4" /> : null}
+                              <span>{String(b.props.label || "Join free Telegram")}</span>
+                              {b.props.iconAfter !== "" ? <StudioIcon name={String(b.props.iconAfter ?? "ArrowRight")} className="h-4 w-4" /> : null}
+                            </span>
                             {Boolean(b.props.sublabel) && <span className="mt-0.5 text-[10px] font-medium opacity-80">{String(b.props.sublabel)}</span>}
                           </span>
                         </div>
@@ -944,8 +1221,26 @@ export default function EditorPage() {
                       )}
                       {b.kind === "video" && <div className="rounded-xl border border-dashed border-slate-300 p-6 text-xs opacity-70">{b.props.src ? `Video: ${String(b.props.src)}` : "Set Video URL in inspector"}</div>}
                       {b.kind === "audio" && <div className="rounded-xl border border-dashed border-slate-300 p-4 text-xs opacity-70">{b.props.src ? `Audio: ${String(b.props.src)}` : "Set Audio URL in inspector"}</div>}
-                      {b.kind === "icon" && <div className="text-3xl font-bold">{String(b.props.label || "★")}</div>}
-                      {b.kind === "raw-html" && <div className="rounded-xl border border-dashed border-slate-300 p-3 font-mono text-[11px]">{String(b.props.html || "")}</div>}
+                      {b.kind === "icon" && (
+                        <div className="flex justify-center">
+                          <StudioIcon
+                            name={String(b.props.label || "Star")}
+                            style={{
+                              width: `${Number(b.props.iconSize || 40)}px`,
+                              height: `${Number(b.props.iconSize || 40)}px`,
+                              color: b.props.iconColor ? String(b.props.iconColor) : undefined,
+                            }}
+                          />
+                        </div>
+                      )}
+                      {b.kind === "raw-html" && (
+                        <div
+                          className="rounded-xl border border-dashed border-slate-300 p-3 text-left"
+                          dangerouslySetInnerHTML={{
+                            __html: String(b.props.html || "").replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, ""),
+                          }}
+                        />
+                      )}
                       {b.kind === "countdown" && (
                         <div className="inline-flex gap-3 rounded-xl bg-black/5 px-5 py-3 text-lg font-extrabold tabular-nums">
                           <span>{String(b.props.minutes || 15).padStart(2, "0")}m</span> : <span>00s</span>
@@ -971,7 +1266,17 @@ export default function EditorPage() {
                           )}
                         </div>
                       )}
-                      {b.kind === "divider" && <hr className="border-slate-300/60" />}
+                      {b.kind === "divider" && (
+                        <hr
+                          className="mx-auto"
+                          style={{
+                            width: `${Number(b.props.lineWidth || 100)}%`,
+                            borderTopStyle: (b.props.lineStyle as React.CSSProperties["borderTopStyle"]) || "solid",
+                            borderTopWidth: `${Number(b.props.lineThickness || 1)}px`,
+                            borderColor: String(b.props.lineColor || "#cbd5e1"),
+                          }}
+                        />
+                      )}
                       {b.kind === "spacer" && <div style={{ height: `${Number(b.props.height || 24)}px` }} />}
                     </div>
                   );
@@ -982,7 +1287,7 @@ export default function EditorPage() {
         </section>
 
         {/* Right Studio Inspector */}
-        <aside className="flex w-80 shrink-0 flex-col border-l border-[var(--pp-border)] bg-[var(--pp-surface)]">
+        <aside className="hidden w-72 shrink-0 flex-col border-l border-[var(--pp-border)] bg-[var(--pp-surface)] lg:flex xl:w-80">
           <div className="border-b border-[var(--pp-border)] px-5 pt-4 pb-3">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--pp-muted)]">Selected Element</div>
             <h3 className="mt-0.5 text-base font-bold capitalize text-[var(--pp-ink)]">
@@ -1011,215 +1316,55 @@ export default function EditorPage() {
           <div className="flex-1 overflow-y-auto p-5 text-xs">
             {selectedBlock ? (
               <>
-                {inspectorTab === "content" && (
-                  <div className="space-y-4">
-                    {"title" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Title</label>
-                        <input
-                          value={String(selectedBlock.props.title || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { title: e.target.value })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 outline-none focus:border-[var(--pp-accent)]"
-                        />
-                      </div>
-                    )}
-                    {"text" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Text</label>
-                        <textarea
-                          rows={4}
-                          value={String(selectedBlock.props.text || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { text: e.target.value })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 outline-none focus:border-[var(--pp-accent)]"
-                        />
-                      </div>
-                    )}
-                    {"question" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Question</label>
-                        <input
-                          value={String(selectedBlock.props.question || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { question: e.target.value })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 outline-none focus:border-[var(--pp-accent)]"
-                        />
-                      </div>
-                    )}
-                    {"label" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Label</label>
-                        <input
-                          value={String(selectedBlock.props.label || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { label: e.target.value })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 outline-none focus:border-[var(--pp-accent)]"
-                        />
-                      </div>
-                    )}
-                    {"sublabel" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Sublabel</label>
-                        <input
-                          value={String(selectedBlock.props.sublabel || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { sublabel: e.target.value })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 outline-none focus:border-[var(--pp-accent)]"
-                        />
-                      </div>
-                    )}
-                    {"src" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Media URL</label>
-                        <input
-                          value={String(selectedBlock.props.src || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { src: e.target.value })}
-                          placeholder="https://..."
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 outline-none focus:border-[var(--pp-accent)]"
-                        />
-                      </div>
-                    )}
-                    {"html" in selectedBlock.props && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Safe HTML</label>
-                        <textarea
-                          rows={4}
-                          value={String(selectedBlock.props.html || "")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { html: e.target.value })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5 font-mono text-[11px]"
-                        />
-                      </div>
-                    )}
-                    {selectedBlock.kind === "bullets" && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Items (one per line)</label>
-                        <textarea
-                          rows={5}
-                          value={(Array.isArray(selectedBlock.props.items) ? selectedBlock.props.items : []).join("\n")}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { items: e.target.value.split("\n").filter(Boolean) })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5"
-                        />
-                      </div>
-                    )}
-                    {selectedBlock.kind === "countdown" && (
-                      <div>
-                        <label className="mb-1.5 block font-semibold">Evergreen Minutes</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={120}
-                          value={Number(selectedBlock.props.minutes || 15)}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { minutes: Number(e.target.value) })}
-                          className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {inspectorTab === "style" && (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="mb-1.5 block font-semibold">Alignment</label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {[
-                          { id: "left", icon: AlignLeft },
-                          { id: "center", icon: AlignCenter },
-                          { id: "right", icon: AlignRight },
-                        ].map((a) => {
-                          const Icon = a.icon;
-                          const active = (selectedBlock.props.align || "center") === a.id;
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              onClick={() => updateBlockProps(selectedBlock.id, { align: a.id })}
-                              className={`flex items-center justify-center rounded-lg border py-2 ${
-                                active ? "border-[var(--pp-accent)] bg-[var(--pp-accent-soft)] text-[var(--pp-accent)]" : "border-[var(--pp-border)]"
-                              }`}
-                            >
-                              <Icon className="h-4 w-4" />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {(selectedBlock.kind === "join-button" || selectedBlock.kind === "button") && (
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block font-semibold">Button Color</label>
-                          <input
-                            type="color"
-                            value={String(selectedBlock.props.bgColor || "#ea580c")}
-                            onChange={(e) => updateBlockProps(selectedBlock.id, { bgColor: e.target.value })}
-                            className="h-9 w-full rounded-lg border border-[var(--pp-border)]"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block font-semibold">Text Color</label>
-                          <input
-                            type="color"
-                            value={String(selectedBlock.props.textColor || "#ffffff")}
-                            onChange={(e) => updateBlockProps(selectedBlock.id, { textColor: e.target.value })}
-                            className="h-9 w-full rounded-lg border border-[var(--pp-border)]"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="border-t border-[var(--pp-border)] pt-4">
-                      <div className="mb-2 font-bold text-[var(--pp-muted)]">Page Canvas Colors</div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block font-semibold">Background</label>
-                          <input
-                            type="color"
-                            value={settings.backgroundColor}
-                            onChange={(e) => {
-                              setSettings({ ...settings, backgroundColor: e.target.value });
-                              setSaveState("Unsaved changes");
-                            }}
-                            className="h-9 w-full rounded-lg border border-[var(--pp-border)]"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block font-semibold">Text</label>
-                          <input
-                            type="color"
-                            value={settings.textColor}
-                            onChange={(e) => {
-                              setSettings({ ...settings, textColor: e.target.value, headingColor: e.target.value });
-                              setSaveState("Unsaved changes");
-                            }}
-                            className="h-9 w-full rounded-lg border border-[var(--pp-border)]"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {inspectorTab === "advanced" && (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="mb-1.5 block font-semibold">Element ID</label>
-                      <input
-                        readOnly
-                        value={selectedBlock.id}
-                        className="w-full rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface-subtle)] p-2.5 font-mono text-[11px] text-[var(--pp-muted)]"
-                      />
-                    </div>
-                    {selectedBlock.kind === "text" && (
-                      <label className="flex items-center justify-between rounded-xl border border-[var(--pp-border)] p-3">
-                        <span className="font-semibold">Muted disclaimer style</span>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(selectedBlock.props.muted)}
-                          onChange={(e) => updateBlockProps(selectedBlock.id, { muted: e.target.checked })}
-                        />
-                      </label>
-                    )}
-                  </div>
-                )}
+                <InspectorPanel
+                  block={selectedBlock}
+                  tab={inspectorTab}
+                  settings={settings}
+                  onUpdateProps={updateBlockProps}
+                  onUpdateSettings={(patch) => {
+                    setSettings({ ...settings, ...patch });
+                    setSaveState("Unsaved changes");
+                  }}
+                  onOpenTracking={openTracking}
+                  onUploadMedia={async (file) => {
+                    try {
+                      const fd = new FormData();
+                      fd.append("file", file);
+                      const token = await ensureClientCsrf();
+                      const res = await fetch("/api/media", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: token ? { "X-CSRF-Token": token } : undefined,
+                        body: fd,
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || "Upload failed");
+                      toast("Image uploaded!", "success");
+                      return data.asset?.url || null;
+                    } catch (err) {
+                      toast(err instanceof Error ? err.message : "Upload failed", "error");
+                      return null;
+                    }
+                  }}
+                />
 
                 <div className="mt-6 grid grid-cols-2 gap-2 border-t border-[var(--pp-border)] pt-4">
+                  <button
+                    type="button"
+                    disabled={selectedIndex <= 0}
+                    onClick={() => moveBlock(selectedIndex, -1)}
+                    className="rounded-lg border border-[var(--pp-border)] py-2 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)] disabled:opacity-40"
+                  >
+                    Move up
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedIndex >= blocks.length - 1}
+                    onClick={() => moveBlock(selectedIndex, 1)}
+                    className="rounded-lg border border-[var(--pp-border)] py-2 text-xs font-semibold hover:bg-[var(--pp-surface-subtle)] disabled:opacity-40"
+                  >
+                    Move down
+                  </button>
                   <button
                     type="button"
                     onClick={() => duplicateBlock(selectedIndex)}
@@ -1242,14 +1387,77 @@ export default function EditorPage() {
           </div>
         </aside>
       </div>
+      )}
+
+      {htmlFolderOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Public Folder HTML Editor" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--pp-border)] bg-[var(--pp-surface)] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--pp-border)] px-6 py-4">
+              <div>
+                <h2 className="text-base font-bold">Public Folder · index.html</h2>
+                <p className="text-xs text-[var(--pp-muted)]">Upload an HTML file or edit your full landing page HTML &amp; CSS directly.</p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setHtmlFolderOpen(false)}>
+                <X className="h-5 w-5 text-[var(--pp-muted)]" />
+              </button>
+            </div>
+            <form onSubmit={saveCustomHtml} className="flex flex-1 flex-col space-y-3 overflow-y-auto p-6 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[var(--pp-accent)] bg-[var(--pp-accent-soft)] px-3.5 py-2 font-semibold text-[var(--pp-accent)]">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload index.html</span>
+                  <input
+                    type="file"
+                    accept=".html,.htm"
+                    hidden
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const text = await file.text();
+                      setHtmlDraft(text);
+                      toast(`Loaded ${file.name}`, "info");
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHtmlDraft(
+                      `<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8" />\n  <style>\n    body { font-family: system-ui, sans-serif; margin: 0; padding: 48px 20px; background: #faf8f5; color: #18181b; text-align: center; }\n    .card { max-width: 520px; margin: 0 auto; background: #fff; padding: 40px 28px; border-radius: 20px; box-shadow: 0 20px 50px -20px rgba(0,0,0,0.12); }\n    .cta { display: inline-block; margin-top: 20px; padding: 14px 32px; background: #ea580c; color: #fff; border-radius: 12px; font-weight: 700; text-decoration: none; }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>Join Our Free Community</h1>\n    <p>Daily insights, market updates, and live discussions.</p>\n    <a class="cta" href="${settings.smartTrackingKey || "#pp-track-key"}">Join Free Telegram →</a>\n  </div>\n</body>\n</html>`,
+                    )
+                  }
+                  className="rounded-lg border border-[var(--pp-border)] px-3 py-2 font-semibold hover:bg-[var(--pp-surface-subtle)]"
+                >
+                  Load starter HTML
+                </button>
+              </div>
+              <textarea
+                rows={16}
+                value={htmlDraft}
+                onChange={(e) => setHtmlDraft(e.target.value)}
+                placeholder="Paste or upload your full index.html here..."
+                className="w-full flex-1 rounded-xl border border-[var(--pp-border-strong)] bg-slate-950 p-4 font-mono text-[11.5px] leading-relaxed text-slate-100 outline-none focus:border-[var(--pp-accent)]"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setHtmlFolderOpen(false)} className="rounded-lg border border-[var(--pp-border)] px-4 py-2 font-semibold">
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-lg bg-[var(--pp-accent)] px-5 py-2 font-bold text-white hover:bg-[var(--pp-accent-hover)]">
+                  Save index.html
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modals (Tracking, Page Settings, History, Preview, Published) */}
       {trackingOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-[var(--pp-border)] bg-[var(--pp-surface)] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold">Page Tracking Settings</h2>
-              <button type="button" onClick={() => setTrackingOpen(false)}>
+              <button type="button" aria-label="Close" onClick={() => setTrackingOpen(false)}>
                 <X className="h-5 w-5 text-[var(--pp-muted)]" />
               </button>
             </div>
@@ -1303,31 +1511,74 @@ export default function EditorPage() {
       )}
 
       {settingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--pp-border)] bg-[var(--pp-surface)] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-bold">Page Settings &amp; Custom Domain</h2>
-              <button type="button" onClick={() => setSettingsOpen(false)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
+              <h2 className="text-base font-bold">Page Settings, Address &amp; Custom Domain</h2>
+              <button type="button" aria-label="Close" onClick={() => setSettingsOpen(false)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
             </div>
-            <div className="space-y-4 text-xs">
+            <div className="space-y-5 text-xs">
+              <div className="rounded-xl border border-[var(--pp-border)] bg-[var(--pp-surface-subtle)] p-4 space-y-3">
+                <div className="font-bold">Page Address</div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-semibold">Subdomain</label>
+                    <select value={addrSubId} onChange={(e) => setAddrSubId(e.target.value)} className="w-full rounded-lg border border-[var(--pp-border-strong)] bg-[var(--pp-surface)] p-2">
+                      {subdomainsList.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}.pulsepage.io</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold">URL Path / Slug</label>
+                    <input value={addrSlug} onChange={(e) => setAddrSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="my-offer" className="w-full rounded-lg border border-[var(--pp-border-strong)] bg-[var(--pp-surface)] p-2" />
+                  </div>
+                </div>
+                <button type="button" onClick={savePageAddress} className="rounded-lg bg-[var(--pp-accent)] px-3 py-1.5 font-bold text-white">Save address</button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-semibold">Body Font</label>
+                  <select value={settings.fontFamily} onChange={(e) => { setSettings({ ...settings, fontFamily: e.target.value }); setSaveState("Unsaved changes"); }} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2">
+                    {["DM Sans", "Inter", "Manrope", "Poppins", "Montserrat", "Rubik", "Karla", "Arial"].map((f) => <option key={f}>{f}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold">Heading Font</label>
+                  <select value={settings.headingFamily} onChange={(e) => { setSettings({ ...settings, headingFamily: e.target.value }); setSaveState("Unsaved changes"); }} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2">
+                    {["Manrope", "DM Sans", "Inter", "Poppins", "Montserrat", "Rubik", "Playfair Display"].map((f) => <option key={f}>{f}</option>)}
+                  </select>
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block font-semibold">SEO Title</label>
-                <input value={settings.seoTitle} onChange={(e) => setSettings({ ...settings, seoTitle: e.target.value })} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
+                <input value={settings.seoTitle} onChange={(e) => { setSettings({ ...settings, seoTitle: e.target.value }); setSaveState("Unsaved changes"); }} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
               </div>
               <div>
                 <label className="mb-1 block font-semibold">SEO Description</label>
-                <textarea rows={2} value={settings.seoDescription} onChange={(e) => setSettings({ ...settings, seoDescription: e.target.value })} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
+                <textarea rows={2} value={settings.seoDescription} onChange={(e) => { setSettings({ ...settings, seoDescription: e.target.value }); setSaveState("Unsaved changes"); }} className="w-full rounded-lg border border-[var(--pp-border-strong)] p-2.5" />
               </div>
               <div className="border-t border-[var(--pp-border)] pt-4">
                 <div className="font-bold">Custom Domain &amp; SSL</div>
                 {domainLocked ? (
                   <p className="mt-1 text-[var(--pp-muted)]">Custom domains require Starter plan or higher.</p>
                 ) : domainInfo ? (
-                  <div className="mt-2 space-y-2 rounded-xl border border-[var(--pp-border)] p-3">
+                  <div className="mt-2 space-y-2.5 rounded-xl border border-[var(--pp-border)] p-3">
                     <div className="font-semibold">{domainInfo.host} · <span className="text-[var(--pp-accent)]">{domainInfo.status}</span></div>
                     {domainInfo.records.map((r, idx) => (
-                      <div key={idx} className="rounded bg-[var(--pp-surface-subtle)] p-2 font-mono text-[11px]">{r.type} | {r.name} → {r.value}</div>
+                      <div key={idx} className="flex items-center justify-between gap-2 rounded bg-[var(--pp-surface-subtle)] p-2 font-mono text-[11px]">
+                        <span className="truncate">{r.type} | {r.name} → {r.value}</span>
+                        <button type="button" onClick={() => { navigator.clipboard.writeText(r.value); toast("Copied DNS value.", "info"); }} className="shrink-0 rounded border border-[var(--pp-border)] bg-[var(--pp-surface)] px-2 py-0.5 font-sans text-[10px] font-semibold">Copy</button>
+                      </div>
                     ))}
+                    <div className="flex gap-2 pt-1">
+                      {domainInfo.status !== "ACTIVE" && (
+                        <button type="button" onClick={verifyCustomDomain} className="rounded-lg bg-[var(--pp-accent)] px-3 py-1.5 font-bold text-white">Verify DNS</button>
+                      )}
+                      <button type="button" onClick={removeCustomDomain} className="rounded-lg border border-red-200 px-3 py-1.5 font-semibold text-red-600">Remove domain</button>
+                    </div>
                   </div>
                 ) : (
                   <div className="mt-2 flex gap-2">
@@ -1342,11 +1593,11 @@ export default function EditorPage() {
       )}
 
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[var(--pp-border)] bg-[var(--pp-surface)] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold">Published Versions</h2>
-              <button type="button" onClick={() => setHistoryOpen(false)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
+              <button type="button" aria-label="Close" onClick={() => setHistoryOpen(false)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
             </div>
             {versions.length === 0 ? (
               <p className="text-xs text-[var(--pp-muted)]">No published versions yet.</p>
@@ -1365,11 +1616,11 @@ export default function EditorPage() {
       )}
 
       {previewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-[var(--pp-surface)] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[var(--pp-border)] px-5 py-3">
               <span className="text-sm font-bold">Safe Sandboxed Preview</span>
-              <button type="button" onClick={() => setPreviewOpen(false)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
+              <button type="button" aria-label="Close" onClick={() => setPreviewOpen(false)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
             </div>
             <iframe sandbox="allow-scripts" title="Page Preview" srcDoc={previewSrcDoc} className="flex-1 w-full border-0" />
           </div>
@@ -1377,11 +1628,11 @@ export default function EditorPage() {
       )}
 
       {publishedUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[var(--pp-border)] bg-[var(--pp-surface)] p-6 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-base font-bold">Your page is live!</h2>
-              <button type="button" onClick={() => setPublishedUrl(null)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
+              <button type="button" aria-label="Close" onClick={() => setPublishedUrl(null)}><X className="h-5 w-5 text-[var(--pp-muted)]" /></button>
             </div>
             <input readOnly value={publishedUrl} className="w-full rounded-lg border border-[var(--pp-border)] bg-[var(--pp-surface-subtle)] p-2.5 font-mono text-xs" />
             <div className="mt-4 flex justify-end gap-2">
