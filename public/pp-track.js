@@ -114,7 +114,7 @@
   }
 
   document.addEventListener("click", function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-pb-join]") : null;
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-pb-join], a[href*="/t/"]') : null;
     if (!btn) return;
     ev.preventDefault();
     handleJoin(btn);

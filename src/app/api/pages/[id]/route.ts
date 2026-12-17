@@ -97,7 +97,7 @@ export async function PUT(
 
   const rendered =
     pageSettings.htmlPageMode && typeof pageSettings.customHtml === "string"
-      ? parseCustomHtmlForPublish(pageSettings.customHtml, pageSettings.smartTrackingKey)
+      ? parseCustomHtmlForPublish(pageSettings.customHtml, pageSettings.smartTrackingKey, pageSettings.smartTrackingCode)
       : renderBlocksToHtml(blocks, pageSettings);
 
   const updated = await prisma.landingPage.update({

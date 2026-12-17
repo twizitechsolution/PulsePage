@@ -56,6 +56,7 @@ export interface PageSettings {
   htmlPageMode?: boolean;
   customHtml?: string;
   smartTrackingKey?: string;
+  smartTrackingCode?: string;
 }
 
 export const DEFAULT_PAGE_SETTINGS: PageSettings = {
@@ -455,14 +456,26 @@ export function buildAllTemplates(): GeneratedTemplate[] {
 export function parseCustomHtmlForPublish(
   rawHtml: string,
   smartTrackingKey?: string,
+  smartTrackingCode?: string,
 ): { html: string; css: string } {
   let doc = String(rawHtml || "");
   // Strip executable script tags for safe hosting; pp-track.js handles tracking
   doc = doc.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
 
-  // Rewrite Smart Tracking key hrefs to data-pb-join="true"
+  // Rewrite Smart Tracking key/URL hrefs to data-pb-join="true"
+  const candidates = new Set<string>();
   if (smartTrackingKey && smartTrackingKey.trim()) {
-    const escapedKey = smartTrackingKey.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    candidates.add(smartTrackingKey.trim());
+  }
+  if (smartTrackingCode && smartTrackingCode.trim()) {
+    const code = smartTrackingCode.trim();
+    candidates.add(`/t/${code}`);
+    const escapedCode = code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const urlRe = new RegExp(`href=(["'])https?://[^"']+/t/${escapedCode}\\1`, "gi");
+    doc = doc.replace(urlRe, 'href="#join" data-pb-join="true"');
+  }
+  for (const val of candidates) {
+    const escapedKey = val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const attrRe = new RegExp(`href=(["'])${escapedKey}\\1`, "gi");
     doc = doc.replace(attrRe, 'href="#join" data-pb-join="true"');
   }

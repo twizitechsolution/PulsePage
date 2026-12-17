@@ -384,22 +384,27 @@ export default function EditorPage() {
     pageSettings: PageSettings;
   }>) {
     setSaveState("Saving...");
-    const nextSettings = overrides?.pageSettings ?? settings;
-    const res = await apiFetch<{ page: PageData }>(`/api/pages/${id}`, {
-      method: "PUT",
-      body: {
-        name,
-        blocks,
-        pageSettings: nextSettings,
-        trackingMode: overrides?.trackingMode ?? trackingMode,
-        pixelId: overrides?.pixelId ?? pixelId,
-        connectionId: overrides?.connectionId ?? connectionId,
-        instantRedirect: overrides?.instantRedirect ?? instantRedirect,
-        allowMetaTools: overrides?.allowMetaTools ?? allowMetaTools,
-      },
-    });
-    setPage(res.page);
-    setSaveState("All changes saved");
+    try {
+      const nextSettings = overrides?.pageSettings ?? settings;
+      const res = await apiFetch<{ page: PageData }>(`/api/pages/${id}`, {
+        method: "PUT",
+        body: {
+          name,
+          blocks,
+          pageSettings: nextSettings,
+          trackingMode: overrides?.trackingMode ?? trackingMode,
+          pixelId: overrides?.pixelId ?? pixelId,
+          connectionId: overrides?.connectionId ?? connectionId,
+          instantRedirect: overrides?.instantRedirect ?? instantRedirect,
+          allowMetaTools: overrides?.allowMetaTools ?? allowMetaTools,
+        },
+      });
+      setPage(res.page);
+      setSaveState("All changes saved");
+    } catch (err) {
+      setSaveState("Save failed");
+      throw err;
+    }
   }
 
   async function toggleHtmlPageMode() {
@@ -412,25 +417,43 @@ export default function EditorPage() {
     }
     const nextSettings: PageSettings = { ...settings, htmlPageMode: next };
     setSettings(nextSettings);
-    await handleSave({ pageSettings: nextSettings });
-    toast(next ? "Switched to HTML page mode." : "Switched back to Drag & Drop editor.", "info");
+    try {
+      await handleSave({ pageSettings: nextSettings });
+      toast(next ? "Switched to HTML page mode." : "Switched back to Drag & Drop editor.", "info");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not save mode change", "error");
+    }
   }
 
   async function generateSmartTrackingKey() {
-    const key = `#pp-track-${Math.random().toString(36).slice(2, 10)}`;
-    const nextSettings: PageSettings = { ...settings, smartTrackingKey: key };
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    let code = "";
+    for (let i = 0; i < 8; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const trackingUrl = `${origin}/t/${code}`;
+    const nextSettings: PageSettings = { ...settings, smartTrackingCode: code, smartTrackingKey: trackingUrl };
     setSettings(nextSettings);
-    await handleSave({ pageSettings: nextSettings });
-    toast("Smart Tracking link generated!", "success");
+    try {
+      await handleSave({ pageSettings: nextSettings });
+      toast("Tracking link ready. Put it in your button's href, then upload index.html.", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not generate tracking link", "error");
+    }
   }
 
   async function saveCustomHtml(e: React.FormEvent) {
     e.preventDefault();
     const nextSettings: PageSettings = { ...settings, htmlPageMode: true, customHtml: htmlDraft };
     setSettings(nextSettings);
-    await handleSave({ pageSettings: nextSettings });
-    setHtmlFolderOpen(false);
-    toast("index.html saved!", "success");
+    try {
+      await handleSave({ pageSettings: nextSettings });
+      setHtmlFolderOpen(false);
+      toast("index.html saved!", "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not save index.html", "error");
+    }
   }
 
   async function handlePublish() {
