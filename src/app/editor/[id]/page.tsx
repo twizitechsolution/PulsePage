@@ -1085,7 +1085,15 @@ export default function EditorPage() {
                 color: settings.textColor,
               }}
             >
-              <div className="mx-auto max-w-2xl space-y-3 p-4 sm:p-10">
+              <div
+                className={`mx-auto max-w-xl space-y-3 p-4 sm:p-10 ${
+                  settings.cardStyle === "glass"
+                    ? "my-6 rounded-3xl border border-white/15 bg-white/5 shadow-2xl backdrop-blur-md"
+                    : settings.cardStyle === "dark-card"
+                      ? "my-6 rounded-3xl border border-white/10 bg-slate-900/65 shadow-2xl backdrop-blur-md"
+                      : ""
+                }`}
+              >
                 {blocks.map((b, idx) => {
                   const isSel = selectedId === b.id;
                   const align = String(b.props.align || "center");
@@ -1119,7 +1127,17 @@ export default function EditorPage() {
                         </div>
                       )}
 
-                      {b.kind === "eyebrow" && <div className="text-xs font-bold uppercase tracking-widest opacity-80">{String(b.props.text || "")}</div>}
+                      {b.kind === "eyebrow" &&
+                        (b.props.pillStyle === "live-bar" ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-white/5 px-3.5 py-2.5 text-left text-xs font-bold">
+                            <span>{String(b.props.text || "")}</span>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-400">
+                              <span className="h-2 w-2 rounded-full bg-emerald-400" /> LIVE
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-xs font-bold uppercase tracking-widest opacity-80">{String(b.props.text || "")}</div>
+                        ))}
                       {(b.kind === "heading" || (b.kind as string) === "headline") && (
                         <h1
                           className="text-3xl font-extrabold tracking-tight sm:text-5xl"
@@ -1169,9 +1187,10 @@ export default function EditorPage() {
                               b.props.buttonWidth === "fill" ? "w-full" : ""
                             }`}
                             style={{
-                              backgroundColor: String(b.props.bgColor || "#ea580c"),
+                              background: b.props.bgGradient ? String(b.props.bgGradient) : String(b.props.bgColor || "#ea580c"),
                               color: String(b.props.textColor || "#ffffff"),
                               borderRadius: b.props.borderRadius !== undefined ? `${Number(b.props.borderRadius)}px` : undefined,
+                              boxShadow: b.props.glowColor ? `0 12px 32px -4px ${String(b.props.glowColor)}` : undefined,
                             }}
                           >
                             <span className="inline-flex items-center gap-2">
@@ -1280,10 +1299,20 @@ export default function EditorPage() {
                         </div>
                       )}
                       {b.kind === "image" && (
-                        <div className="rounded-xl border border-dashed border-slate-300 p-4 text-xs opacity-70">
+                        <div className={b.props.src ? "py-2" : "rounded-xl border border-dashed border-slate-300 p-4 text-xs opacity-70"}>
                           {b.props.src ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={String(b.props.src)} alt={String(b.props.alt || "")} className="mx-auto max-h-60 rounded-lg" />
+                            <img
+                              src={String(b.props.src)}
+                              alt={String(b.props.alt || "")}
+                              className="mx-auto max-h-60 object-cover"
+                              style={{
+                                maxWidth: b.props.maxWidth ? `${Number(b.props.maxWidth)}px` : "100%",
+                                borderRadius: b.props.borderRadius !== undefined ? `${Number(b.props.borderRadius)}px` : "12px",
+                                border: b.props.ringColor ? `3px solid ${String(b.props.ringColor)}` : undefined,
+                                boxShadow: b.props.ringColor ? `0 0 24px ${String(b.props.ringColor)}55` : undefined,
+                              }}
+                            />
                           ) : (
                             "Select an image from Media or paste an HTTPS URL in the inspector"
                           )}

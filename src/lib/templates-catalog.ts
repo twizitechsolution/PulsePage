@@ -57,6 +57,8 @@ export interface PageSettings {
   customHtml?: string;
   smartTrackingKey?: string;
   smartTrackingCode?: string;
+  cardStyle?: "default" | "glass" | "dark-card";
+  bgPattern?: "none" | "dots" | "grid";
 }
 
 export const DEFAULT_PAGE_SETTINGS: PageSettings = {
@@ -76,6 +78,8 @@ export const DEFAULT_PAGE_SETTINGS: PageSettings = {
   language: "en",
   seoTitle: "",
   seoDescription: "",
+  cardStyle: "default",
+  bgPattern: "none",
 };
 
 interface TopicSeed {
@@ -450,6 +454,415 @@ export function buildAllTemplates(): GeneratedTemplate[] {
       idx++;
     }
   }
+
+  // 10 Pro Gaming & Community Templates (including exact Reference Designs 1 & 2)
+  const avatarTealSvg =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#0d4657"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g1)"/><circle cx="60" cy="60" r="54" fill="none" stroke="#38bdf8" stroke-width="4"/><path d="M38 66c0-14 10-24 22-24s22 10 22 24" fill="none" stroke="#67e8f9" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="62" r="4" fill="#fde047"/><circle cx="72" cy="62" r="4" fill="#fde047"/><path d="M46 78h28" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/></svg>`,
+    );
+  const avatarCrimsonSvg =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1f070d"/><stop offset="100%" stop-color="#450a18"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g2)"/><circle cx="60" cy="60" r="54" fill="none" stroke="#fb7185" stroke-width="4"/><polygon points="60,26 70,50 96,52 76,70 82,95 60,82 38,95 44,70 24,52 50,50" fill="#f43f5e" opacity="0.9"/></svg>`,
+    );
+
+  const gamingSpecs: {
+    slug: string;
+    name: string;
+    layout: string;
+    minPlan: PlanTier;
+    previewIcon: string;
+    palette: { bg: string; ink: string; accent: string; btnText: string; card: string };
+    pageSettings: PageSettings;
+    blocks: EditorBlock[];
+  }[] = [
+    {
+      slug: "t-gaming-teal-glass",
+      name: "Deep Teal Glass · Gaming VIP",
+      layout: "card",
+      minPlan: "FREE",
+      previewIcon: "gamepad",
+      palette: { bg: "#082f3c", ink: "#ffffff", accent: "#22d3ee", btnText: "#ffffff", card: "rgba(255,255,255,0.06)" },
+      pageSettings: {
+        ...DEFAULT_PAGE_SETTINGS,
+        fontFamily: "Inter",
+        headingFamily: "Playfair Display",
+        backgroundColor: "#082f3c",
+        backgroundMode: "gradient",
+        bgGradColor1: "#072a36",
+        bgGradColor2: "#0e4d60",
+        bgGradAngle: 180,
+        textColor: "#e2e8f0",
+        headingColor: "#ffffff",
+        linkColor: "#38bdf8",
+        cardStyle: "glass",
+        bgPattern: "dots",
+        seoTitle: "Official Gaming VIP · Join Telegram",
+        seoDescription: "Instant access to daily gaming drops, tournaments, and community alerts.",
+      },
+      blocks: [
+        {
+          id: "g1-img",
+          kind: "image",
+          props: {
+            src: avatarTealSvg,
+            alt: "Channel Logo",
+            borderRadius: 9999,
+            maxWidth: 112,
+            ringColor: "#22d3ee",
+            align: "center",
+          },
+        },
+        {
+          id: "g1-h",
+          kind: "heading",
+          props: {
+            text: "ARENA LOOTERS",
+            headingLevel: "h1",
+            fontFamily: "Playfair Display",
+            fontSize: 32,
+            fontWeight: "800",
+            textColor: "#ffffff",
+            align: "center",
+          },
+        },
+        {
+          id: "g1-btn",
+          kind: "join-button",
+          props: {
+            label: "Join Now",
+            sublabel: "",
+            href: "",
+            trackedTelegram: true,
+            buttonWidth: "fill",
+            borderRadius: 14,
+            iconBefore: "Send",
+            iconAfter: "",
+            bgColor: "#22d3ee",
+            bgGradient: "linear-gradient(90deg, #22d3ee 0%, #67e8f9 100%)",
+            glowColor: "rgba(34, 211, 238, 0.45)",
+            textColor: "#ffffff",
+            align: "center",
+          },
+        },
+        {
+          id: "g1-foot",
+          kind: "text",
+          props: {
+            text: "Official Gaming Community · Daily VIP Drops & Match Alerts",
+            muted: true,
+            textColor: "#94a3b8",
+            align: "center",
+          },
+        },
+      ],
+    },
+    {
+      slug: "t-gaming-crimson-live",
+      name: "Crimson Grid Live · Gaming",
+      layout: "classic",
+      minPlan: "FREE",
+      previewIcon: "gamepad",
+      palette: { bg: "#090507", ink: "#ffffff", accent: "#e11d48", btnText: "#ffffff", card: "#12070b" },
+      pageSettings: {
+        ...DEFAULT_PAGE_SETTINGS,
+        fontFamily: "Inter",
+        headingFamily: "Manrope",
+        backgroundColor: "#090507",
+        backgroundMode: "color",
+        textColor: "#e4e4e7",
+        headingColor: "#ffffff",
+        linkColor: "#fb7185",
+        cardStyle: "default",
+        bgPattern: "grid",
+        seoTitle: "Live Gaming Channel · Join Telegram",
+        seoDescription: "Daily updates & alerts. 100% free to join.",
+      },
+      blocks: [
+        {
+          id: "g2-bar",
+          kind: "eyebrow",
+          props: {
+            text: "Official Gaming Channel · Telegram channel",
+            pillStyle: "live-bar",
+            align: "center",
+          },
+        },
+        {
+          id: "g2-img",
+          kind: "image",
+          props: {
+            src: avatarCrimsonSvg,
+            alt: "Channel Avatar",
+            borderRadius: 9999,
+            maxWidth: 124,
+            ringColor: "#f43f5e",
+            align: "center",
+          },
+        },
+        {
+          id: "g2-h",
+          kind: "heading",
+          props: {
+            text: "Win With Arena",
+            headingLevel: "h1",
+            fontSize: 38,
+            fontWeight: "800",
+            textColor: "#ffffff",
+            align: "center",
+          },
+        },
+        {
+          id: "g2-sub",
+          kind: "text",
+          props: {
+            text: "Daily updates & alerts. 100% free to join.",
+            textColor: "#d4d4d8",
+            align: "center",
+          },
+        },
+        {
+          id: "g2-btn",
+          kind: "join-button",
+          props: {
+            label: "JOIN NOW",
+            sublabel: "",
+            href: "",
+            trackedTelegram: true,
+            buttonWidth: "fill",
+            borderRadius: 14,
+            iconBefore: "Send",
+            iconAfter: "",
+            bgColor: "#e11d48",
+            bgGradient: "linear-gradient(90deg, #e11d48 0%, #f43f5e 100%)",
+            glowColor: "rgba(244, 63, 94, 0.5)",
+            textColor: "#ffffff",
+            align: "center",
+          },
+        },
+        {
+          id: "g2-foot",
+          kind: "text",
+          props: {
+            text: "Opens in Telegram · Free forever",
+            muted: true,
+            textColor: "#a1a1aa",
+            align: "center",
+          },
+        },
+      ],
+    },
+    ...(
+      [
+        {
+          slug: "t-gaming-emerald-esports",
+          name: "Emerald Cyber · Esports",
+          minPlan: "STARTER" as PlanTier,
+          bg1: "#041812",
+          bg2: "#0a2e22",
+          accent: "#10b981",
+          glow: "rgba(16, 185, 129, 0.45)",
+          btnText: "#042f2e",
+          title: "PRO ESPORTS SCRIMS",
+          sub: "Daily custom rooms, prize pools & verified squad slots.",
+          bullets: ["Daily ₹10,000+ prize scrims", "Instant slot confirmation", "Anti-cheat verified lobbies"],
+          cta: "Join Esports Room",
+          pattern: "grid" as const,
+          cardStyle: "glass" as const,
+        },
+        {
+          slug: "t-gaming-royal-gold",
+          name: "Royal Gold VIP · Gaming Club",
+          minPlan: "STARTER" as PlanTier,
+          bg1: "#0c0a09",
+          bg2: "#1c1610",
+          accent: "#eab308",
+          glow: "rgba(234, 179, 8, 0.4)",
+          btnText: "#1c1917",
+          title: "ROYAL VIP CLUB",
+          sub: "Exclusive member drops, bonus codes & private tournaments.",
+          bullets: ["Verified daily bonus drops", "VIP private community", "24/7 admin support"],
+          cta: "Claim VIP Access",
+          pattern: "dots" as const,
+          cardStyle: "glass" as const,
+        },
+        {
+          slug: "t-gaming-violet-squad",
+          name: "Violet Neon · Squad Hub",
+          minPlan: "STARTER" as PlanTier,
+          bg1: "#120a24",
+          bg2: "#241147",
+          accent: "#8b5cf6",
+          glow: "rgba(139, 92, 246, 0.48)",
+          btnText: "#ffffff",
+          title: "NEON SQUAD ARENA",
+          sub: "Find ranked teammates, strategy guides & live match streams.",
+          bullets: ["Ranked LFG matchmaking", "Weekly creator giveaways", "Pro loadout breakdowns"],
+          cta: "Join Neon Squad",
+          pattern: "grid" as const,
+          cardStyle: "dark-card" as const,
+        },
+        {
+          slug: "t-gaming-cobalt-scrims",
+          name: "Cobalt Arena · Pro Scrims",
+          minPlan: "GROWTH" as PlanTier,
+          bg1: "#071326",
+          bg2: "#0f274a",
+          accent: "#0ea5e9",
+          glow: "rgba(14, 165, 233, 0.45)",
+          btnText: "#ffffff",
+          title: "COBALT PRO LEAGUE",
+          sub: "Register your 4-man roster for tonight's live bracket.",
+          bullets: ["Live points table updates", "Fast prize payouts", "Streamed finals"],
+          cta: "Register Squad Free",
+          pattern: "dots" as const,
+          cardStyle: "glass" as const,
+        },
+        {
+          slug: "t-gaming-inferno-mobile",
+          name: "Inferno Orange · Battle Royale",
+          minPlan: "GROWTH" as PlanTier,
+          bg1: "#170e0b",
+          bg2: "#2b160c",
+          accent: "#ea580c",
+          glow: "rgba(234, 88, 12, 0.48)",
+          btnText: "#ffffff",
+          title: "INFERNO ROYALE",
+          sub: "BGMI & Free Fire daily custom rooms with instant entry.",
+          bullets: ["Hourly custom lobbies", "Zero entry fee rooms", "Verified winners list"],
+          cta: "Enter Custom Room",
+          pattern: "grid" as const,
+          cardStyle: "dark-card" as const,
+        },
+        {
+          slug: "t-gaming-arctic-fantasy",
+          name: "Arctic Frost · Fantasy League",
+          minPlan: "GROWTH" as PlanTier,
+          bg1: "#f1f5f9",
+          bg2: "#e2e8f0",
+          accent: "#0f766e",
+          glow: "rgba(15, 118, 110, 0.25)",
+          btnText: "#ffffff",
+          title: "FANTASY PRO PICKS",
+          sub: "Pre-match pitch reports, team combinations & live toss updates.",
+          bullets: ["Toss & playing XI alerts", "Small & grand league combos", "100% free Telegram updates"],
+          cta: "Get Match Updates",
+          pattern: "none" as const,
+          cardStyle: "default" as const,
+        },
+        {
+          slug: "t-gaming-rose-stream",
+          name: "Rose Velvet · Creator Stream",
+          minPlan: "PRO" as PlanTier,
+          bg1: "#1a0914",
+          bg2: "#330f26",
+          accent: "#f43f5e",
+          glow: "rgba(244, 63, 94, 0.45)",
+          btnText: "#ffffff",
+          title: "STREAMER LOUNGE",
+          sub: "Live stream notifications, subscriber games & giveaway drops.",
+          bullets: ["Play live with creators", "Subscriber-only giveaways", "Discord & Telegram sync"],
+          cta: "Join Creator Lounge",
+          pattern: "dots" as const,
+          cardStyle: "glass" as const,
+        },
+        {
+          slug: "t-gaming-lime-loot",
+          name: "Midnight Lime · Speedrun & Loot",
+          minPlan: "PRO" as PlanTier,
+          bg1: "#09110d",
+          bg2: "#122119",
+          accent: "#84cc16",
+          glow: "rgba(132, 204, 22, 0.4)",
+          btnText: "#0f172a",
+          title: "LOOT & DROP ALERTS",
+          sub: "Instant alerts for free game keys, skins & limited-time bundles.",
+          bullets: ["Verified free game keys", "Skin & bundle tracker", "Zero spam, instant ping"],
+          cta: "Get Instant Drops",
+          pattern: "grid" as const,
+          cardStyle: "dark-card" as const,
+        },
+      ] as const
+    ).map((g) => {
+      const isLight = g.bg1.startsWith("#f");
+      const ink = isLight ? "#0f172a" : "#ffffff";
+      const subInk = isLight ? "#475569" : "#cbd5e1";
+      const ps: PageSettings = {
+        ...DEFAULT_PAGE_SETTINGS,
+        fontFamily: "Inter",
+        headingFamily: "Manrope",
+        backgroundColor: g.bg1,
+        backgroundMode: "gradient",
+        bgGradColor1: g.bg1,
+        bgGradColor2: g.bg2,
+        bgGradAngle: 165,
+        textColor: subInk,
+        headingColor: ink,
+        linkColor: g.accent,
+        cardStyle: g.cardStyle,
+        bgPattern: g.pattern,
+        seoTitle: `${g.title} · Official Telegram Community`,
+        seoDescription: g.sub,
+      };
+      const blocks: EditorBlock[] = [
+        { id: `${g.slug}-bar`, kind: "eyebrow", props: { text: `${g.title} · Telegram channel`, pillStyle: "live-bar", align: "center" } },
+        { id: `${g.slug}-h`, kind: "heading", props: { text: g.title, headingLevel: "h1", fontSize: 36, fontWeight: "800", textColor: ink, align: "center" } },
+        { id: `${g.slug}-txt`, kind: "text", props: { text: g.sub, textColor: subInk, align: "center" } },
+        { id: `${g.slug}-bul`, kind: "bullets", props: { items: [...g.bullets] } },
+        {
+          id: `${g.slug}-btn`,
+          kind: "join-button",
+          props: {
+            label: g.cta,
+            sublabel: "Opens in Telegram · Free to join",
+            href: "",
+            trackedTelegram: true,
+            buttonWidth: "fill",
+            borderRadius: 14,
+            iconBefore: "Send",
+            iconAfter: "ArrowRight",
+            bgColor: g.accent,
+            glowColor: g.glow,
+            textColor: g.btnText,
+            align: "center",
+          },
+        },
+      ];
+      return {
+        slug: g.slug,
+        name: g.name,
+        layout: g.cardStyle === "glass" ? "card" : "classic",
+        minPlan: g.minPlan,
+        previewIcon: "gamepad",
+        palette: { bg: g.bg1, ink, accent: g.accent, btnText: g.btnText, card: isLight ? "#ffffff" : "rgba(255,255,255,0.05)" },
+        pageSettings: ps,
+        blocks,
+      };
+    }),
+  ];
+
+  for (const g of gamingSpecs) {
+    const orderIndex = idx + 1;
+    const { html, css } = renderBlocksToHtml(g.blocks, g.pageSettings, g.palette.card, g.layout);
+    list.push({
+      slug: g.slug,
+      name: g.name,
+      category: "Gaming",
+      topic: "gaming",
+      layout: g.layout,
+      minPlan: g.minPlan,
+      orderIndex,
+      previewIcon: g.previewIcon,
+      palette: g.palette,
+      blocks: g.blocks,
+      pageSettings: g.pageSettings,
+      html,
+      css,
+    });
+    idx++;
+  }
+
   return list;
 }
 
@@ -521,13 +934,38 @@ export function renderBlocksToHtml(
         ? `url("${escHtml(s.backgroundImage)}") center/cover no-repeat`
         : s.backgroundColor;
 
+  const patternCss =
+    s.bgPattern === "grid"
+      ? `background-image: linear-gradient(rgba(244, 63, 94, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(244, 63, 94, 0.08) 1px, transparent 1px); background-size: 34px 34px;`
+      : s.bgPattern === "dots"
+        ? `background-image: radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px); background-size: 44px 44px;`
+        : "";
+  const isGlass = s.cardStyle === "glass";
+  const isDarkCard = s.cardStyle === "dark-card";
+  const cardBgCss = isGlass
+    ? "rgba(255, 255, 255, 0.06)"
+    : isDarkCard
+      ? "rgba(15, 23, 42, 0.65)"
+      : layout === "card"
+        ? cardBg
+        : "transparent";
+  const cardBorderCss = isGlass
+    ? "1px solid rgba(255, 255, 255, 0.14)"
+    : isDarkCard
+      ? "1px solid rgba(255, 255, 255, 0.1)"
+      : "none";
+  const cardBlurCss = isGlass || isDarkCard ? "backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);" : "";
+
   const css = `
     body { margin:0; font-family: "${escHtml(s.fontFamily)}", system-ui, sans-serif; font-size:${s.fontSize}px; line-height:${s.lineHeight}px; color:${s.textColor}; background:${bg}; }
     h1,h2,h3 { font-family: "${escHtml(s.headingFamily)}", system-ui, sans-serif; color:${s.headingColor}; margin:0 0 16px; line-height:1.15; }
     a { color:${s.linkColor}; }
-    .pp-wrap { min-height:100vh; padding:48px 20px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
-    .pp-card { width:100%; max-width:${layout === "split" || layout === "story" ? "900px" : "620px"}; background:${layout === "card" ? cardBg : "transparent"}; border-radius:24px; padding:${layout === "card" ? "40px 30px" : "24px 12px"}; box-shadow:${layout === "card" ? "0 24px 60px -24px rgba(15,23,42,0.22)" : "none"}; text-align:center; }
+    .pp-wrap { min-height:100vh; padding:40px 18px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; ${patternCss} }
+    .pp-card { width:100%; max-width:${layout === "split" || layout === "story" ? "900px" : "480px"}; background:${cardBgCss}; border:${cardBorderCss}; ${cardBlurCss} border-radius:24px; padding:${layout === "card" || isGlass || isDarkCard ? "36px 26px" : "24px 12px"}; box-shadow:${layout === "card" || isGlass || isDarkCard ? "0 24px 60px -20px rgba(0,0,0,0.45)" : "none"}; text-align:center; }
     .pp-eyebrow { font-size:11px; font-weight:700; letter-spacing:2.4px; text-transform:uppercase; opacity:.8; margin-bottom:14px; }
+    .pp-live-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-radius:14px; border:1px solid rgba(244,63,94,0.3); background:rgba(255,255,255,0.03); margin-bottom:24px; font-size:12px; font-weight:700; text-align:left; }
+    .pp-live-dot { display:inline-flex; align-items:center; gap:6px; color:#4ade80; font-size:11px; font-weight:800; letter-spacing:0.8px; }
+    .pp-live-dot::before { content:""; width:8px; height:8px; border-radius:9999px; background:#4ade80; display:inline-block; }
     .pp-bullets { list-style:none; padding:0; margin:20px auto 28px; max-width:460px; text-align:left; }
     .pp-bullets li { padding:9px 14px; margin-bottom:8px; border-radius:10px; background:rgba(120,120,120,0.09); font-weight:600; }
     .pp-join-btn { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; padding:16px 38px; border-radius:12px; font-weight:700; font-size:16px; text-decoration:none; cursor:pointer; transition:transform .15s ease, opacity .15s ease; border:none; }
@@ -555,6 +993,9 @@ export function renderBlocksToHtml(
       const p = b.props || {};
       switch (b.kind) {
         case "eyebrow":
+          if (p.pillStyle === "live-bar") {
+            return `<div class="pp-live-bar"><span>${escHtml(p.text)}</span><span class="pp-live-dot">LIVE</span></div>`;
+          }
           return `<div class="pp-eyebrow" style="text-align:${escHtml(p.align || "center")}">${escHtml(p.text)}</div>`;
         case "heading": {
           const tag = ["h1", "h2", "h3", "h4", "h5", "h6"].includes(String(p.headingLevel || "h1"))
@@ -590,12 +1031,17 @@ export function renderBlocksToHtml(
           const iconAfterSvg = p.iconAfter !== "" ? ` ${renderStudioIconSvg(String(p.iconAfter ?? "ArrowRight"), 16, "currentColor")}` : "";
           const widthStyle = p.buttonWidth === "fill" ? "width:100%;box-sizing:border-box;" : "";
           const radStyle = p.borderRadius !== undefined ? `border-radius:${Number(p.borderRadius)}px;` : "";
-          return `<div style="margin:24px 0;text-align:${escHtml(p.align || "center")}"><a href="${escHtml(hrefVal)}"${targetAttr}${trackedAttr} class="pp-join-btn" style="${widthStyle}${radStyle}background:${escHtml(p.bgColor || (b.kind === "join-button" ? "#ea580c" : "#18181b"))};color:${escHtml(p.textColor || "#ffffff")}"><span style="display:inline-flex;align-items:center;gap:8px">${iconBeforeSvg}<span>${escHtml(p.label || (b.kind === "join-button" ? "Join Telegram Channel" : "Learn More"))}</span>${iconAfterSvg}</span>${p.sublabel ? `<span class="pp-join-sub">${escHtml(p.sublabel)}</span>` : ""}</a></div>`;
+          const bgStyle = p.bgGradient ? escHtml(p.bgGradient) : escHtml(p.bgColor || (b.kind === "join-button" ? "#ea580c" : "#18181b"));
+          const glowStyle = p.glowColor ? `box-shadow:0 12px 32px -4px ${escHtml(p.glowColor)};` : "";
+          return `<div style="margin:24px 0;text-align:${escHtml(p.align || "center")}"><a href="${escHtml(hrefVal)}"${targetAttr}${trackedAttr} class="pp-join-btn" style="${widthStyle}${radStyle}${glowStyle}background:${bgStyle};color:${escHtml(p.textColor || "#ffffff")}"><span style="display:inline-flex;align-items:center;gap:8px">${iconBeforeSvg}<span>${escHtml(p.label || (b.kind === "join-button" ? "Join Telegram Channel" : "Learn More"))}</span>${iconAfterSvg}</span>${p.sublabel ? `<span class="pp-join-sub">${escHtml(p.sublabel)}</span>` : ""}</a></div>`;
         }
-        case "image":
-          return p.src
-            ? `<div style="margin:18px 0"><img src="${escHtml(p.src)}" alt="${escHtml(p.alt || "")}" style="max-width:100%;border-radius:16px;height:auto" /></div>`
-            : "";
+        case "image": {
+          if (!p.src) return "";
+          const imgRad = p.borderRadius !== undefined ? `${Number(p.borderRadius)}px` : "16px";
+          const imgMaxW = p.maxWidth ? `max-width:${Number(p.maxWidth)}px;width:100%;` : "max-width:100%;";
+          const ringStyle = p.ringColor ? `border:3px solid ${escHtml(p.ringColor)};box-shadow:0 0 28px ${escHtml(p.ringColor)}55;` : "";
+          return `<div style="margin:18px 0;text-align:${escHtml(p.align || "center")}"><img src="${escHtml(p.src)}" alt="${escHtml(p.alt || "")}" style="${imgMaxW}border-radius:${imgRad};height:auto;display:inline-block;${ringStyle}" /></div>`;
+        }
         case "video":
           return p.src
             ? `<div style="margin:18px 0"><video controls src="${escHtml(p.src)}" style="width:100%;border-radius:14px"></video></div>`

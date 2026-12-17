@@ -71,13 +71,14 @@ export function AppShell({
 }: {
   title: string;
   breadcrumb?: string;
-  children: (ctx: { me: MePayload; reloadMe: () => Promise<void>; openCreate: () => void }) => React.ReactNode;
+  children: (ctx: { me: MePayload; reloadMe: () => Promise<void>; openCreate: (templateId?: string | React.MouseEvent<unknown>) => void }) => React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [me, setMe] = useState<MePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
+  const [initialTemplateId, setInitialTemplateId] = useState<string>("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [dark, setDark] = useState(false);
 
@@ -333,11 +334,18 @@ export function AppShell({
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-7">
-          {children({ me, reloadMe: loadMe, openCreate: () => setCreateOpen(true) })}
+          {children({
+            me,
+            reloadMe: loadMe,
+            openCreate: (templateId?: string | React.MouseEvent<unknown>) => {
+              setInitialTemplateId(typeof templateId === "string" ? templateId : "");
+              setCreateOpen(true);
+            },
+          })}
         </main>
       </div>
 
-      <CreatePageModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <CreatePageModal open={createOpen} initialTemplateId={initialTemplateId} onClose={() => setCreateOpen(false)} />
       <HelpWidget user={me.user} />
     </div>
   );

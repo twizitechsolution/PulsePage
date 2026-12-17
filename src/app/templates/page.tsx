@@ -34,7 +34,7 @@ export default function TemplatesPage() {
       .catch(() => {});
   }, []);
 
-  const categories = ["All", "Trading", "Health", "Education", "Business", "Career", "Lifestyle", "Entertainment", "Shopping"];
+  const categories = ["All", "Trading", "Gaming", "Health", "Education", "Business", "Career", "Lifestyle", "Entertainment", "Shopping"];
   const filtered = templates.filter(
     (t) =>
       (category === "All" || t.category === category) &&
@@ -110,7 +110,7 @@ export default function TemplatesPage() {
                   ) : (
                     <button
                       type="button"
-                      onClick={openCreate}
+                      onClick={() => openCreate(t.id)}
                       className="inline-flex items-center gap-1 text-xs font-bold text-[var(--pp-accent)] hover:underline"
                     >
                       Use template <ArrowUpRight className="h-3.5 w-3.5" />

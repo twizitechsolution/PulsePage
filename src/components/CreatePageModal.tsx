@@ -26,9 +26,11 @@ interface SubdomainItem {
 export function CreatePageModal({
   open,
   onClose,
+  initialTemplateId,
 }: {
   open: boolean;
   onClose: () => void;
+  initialTemplateId?: string;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -45,6 +47,9 @@ export function CreatePageModal({
   useEffect(() => {
     if (!open) return;
     setError("");
+    if (initialTemplateId !== undefined) {
+      setSelectedTemplateId(initialTemplateId);
+    }
     Promise.all([
       apiFetch<{ templates: TemplateItem[]; unlockedCount: number }>("/api/templates"),
       apiFetch<{ subdomains: SubdomainItem[] }>("/api/subdomains"),
@@ -62,7 +67,7 @@ export function CreatePageModal({
 
   if (!open) return null;
 
-  const categories = ["All", "Trading", "Health", "Education", "Business", "Career", "Lifestyle", "Entertainment", "Shopping"];
+  const categories = ["All", "Trading", "Gaming", "Health", "Education", "Business", "Career", "Lifestyle", "Entertainment", "Shopping"];
   const visibleTemplates = templates.filter((t) => category === "All" || t.category === category);
 
   async function handleSubmit(e: React.FormEvent) {

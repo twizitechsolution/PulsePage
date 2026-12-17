@@ -3,7 +3,7 @@ import { getAuthContext, logAudit, verifyCsrf } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PLANS } from "@/lib/plans";
 import { createPageSchema, subdomainSchema } from "@/lib/validation";
-import { DEFAULT_PAGE_SETTINGS, renderBlocksToHtml } from "@/lib/templates-catalog";
+import { DEFAULT_PAGE_SETTINGS, buildAllTemplates, renderBlocksToHtml } from "@/lib/templates-catalog";
 import crypto from "node:crypto";
 
 export async function GET() {
@@ -98,13 +98,17 @@ export async function POST(req: NextRequest) {
   if (parsed.data.templateId) {
     const tpl = await prisma.template.findUnique({ where: { id: parsed.data.templateId } });
     if (tpl) {
-      if (tpl.orderIndex > plan.templateLimit) {
+      if (tpl.minPlan !== "FREE" && tpl.orderIndex > plan.templateLimit) {
         return NextResponse.json(
           { error: `This template requires a higher plan. Your ${plan.name} plan unlocks ${plan.templateLimit} templates.`, code: "TEMPLATE_LOCKED" },
           { status: 403 },
         );
       }
+      const catalogItem = buildAllTemplates().find((c) => c.slug === tpl.slug);
       blocks = tpl.blocksJson;
+      if (catalogItem) {
+        pageSettings = catalogItem.pageSettings;
+      }
       html = tpl.html;
       css = tpl.css;
     }

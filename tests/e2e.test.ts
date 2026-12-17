@@ -15,13 +15,14 @@ test("AES-256-GCM encryption round-trip", () => {
   assert.equal(decryptSecret(enc), secret);
 });
 
-test("100-template catalog generation and plan gating", () => {
+test("110-template catalog generation and plan gating", () => {
   const tpls = buildAllTemplates();
-  assert.equal(tpls.length, 100);
-  assert.equal(tpls.filter((t) => t.minPlan === "FREE").length, 5);
-  assert.equal(tpls.filter((t) => t.minPlan === "STARTER").length, 15);
-  assert.equal(tpls.filter((t) => t.minPlan === "GROWTH").length, 30);
-  assert.equal(tpls.filter((t) => t.minPlan === "PRO").length, 50);
+  assert.equal(tpls.length, 110);
+  assert.equal(tpls.filter((t) => t.category === "Gaming").length, 10);
+  assert.equal(tpls.filter((t) => t.minPlan === "FREE").length, 7);
+  assert.equal(tpls.filter((t) => t.minPlan === "STARTER").length, 18);
+  assert.equal(tpls.filter((t) => t.minPlan === "GROWTH").length, 33);
+  assert.equal(tpls.filter((t) => t.minPlan === "PRO").length, 52);
   assert.equal(PLANS.GROWTH.trackingSlots, 8);
   assert.equal(
     getEffectiveTrackingSlots({ planTier: "FREE", trialEndsAt: new Date(Date.now() + 3600_000) }),
@@ -86,7 +87,7 @@ test("Full SaaS API E2E: Auth, Builder, Tracking, Telegram Webhook, Analytics, B
 
   const tplRes = await req("/api/templates");
   assert.equal(tplRes.status, 200);
-  assert.equal(tplRes.data.templates.length, 100);
+  assert.equal(tplRes.data.templates.length, 110);
   const freeTpl = tplRes.data.templates[0];
 
   const pageRes = await req("/api/pages", "POST", {
