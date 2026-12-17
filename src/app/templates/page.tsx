@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch } from "@/lib/client-api";
-import { TopicIcon } from "@/components/ui/TopicIcon";
 import { Lock, Search, ArrowUpRight } from "lucide-react";
+import { TemplatePreviewCard } from "@/components/TemplatePreviewCard";
 
 interface TemplateItem {
   id: string;
@@ -16,6 +16,8 @@ interface TemplateItem {
   orderIndex: number;
   previewIcon: string;
   paletteJson: { bg: string; ink: string; accent: string };
+  html?: string;
+  css?: string;
   locked: boolean;
 }
 
@@ -87,14 +89,14 @@ export default function TemplatesPage() {
                 className="flex flex-col justify-between rounded-2xl border border-[var(--pp-border)] bg-[var(--pp-surface)] p-4"
               >
                 <div>
-                  <div
-                    className="mb-3 flex h-24 items-center justify-center rounded-xl"
-                    style={{
-                      backgroundColor: t.paletteJson?.bg || "#FFF1EA",
-                      color: t.paletteJson?.accent || "#EA580C",
-                    }}
-                  >
-                    <TopicIcon name={t.previewIcon} className="h-8 w-8" />
+                  <div className="mb-3">
+                    <TemplatePreviewCard
+                      name={t.name}
+                      html={t.html}
+                      css={t.css}
+                      fallbackBg={t.paletteJson?.bg || "#FFF1EA"}
+                      heightClass="h-44"
+                    />
                   </div>
                   <div className="text-sm font-bold text-[var(--pp-ink)]">{t.name}</div>
                   <div className="mt-0.5 text-xs text-[var(--pp-muted)]">

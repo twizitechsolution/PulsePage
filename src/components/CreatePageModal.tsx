@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X, Lock, Plus, LayoutGrid, ArrowUpRight } from "lucide-react";
 import { apiFetch } from "@/lib/client-api";
-import { TopicIcon } from "@/components/ui/TopicIcon";
+import { TemplatePreviewCard } from "@/components/TemplatePreviewCard";
 
 interface TemplateItem {
   id: string;
@@ -15,6 +15,8 @@ interface TemplateItem {
   orderIndex: number;
   previewIcon: string;
   paletteJson: { bg: string; ink: string; accent: string };
+  html?: string;
+  css?: string;
   locked: boolean;
 }
 
@@ -223,14 +225,14 @@ export function CreatePageModal({
                         : "border-[var(--pp-border)] hover:border-[var(--pp-accent-border)]"
                   }`}
                 >
-                  <div
-                    className="mb-2 flex h-12 w-full items-center justify-center rounded-lg"
-                    style={{
-                      backgroundColor: t.paletteJson?.bg || "#FFF1EA",
-                      color: t.paletteJson?.accent || "#EA580C",
-                    }}
-                  >
-                    <TopicIcon name={t.previewIcon} className="h-5 w-5" />
+                  <div className="mb-2 w-full">
+                    <TemplatePreviewCard
+                      name={t.name}
+                      html={t.html}
+                      css={t.css}
+                      fallbackBg={t.paletteJson?.bg || "#FFF1EA"}
+                      heightClass="h-28"
+                    />
                   </div>
                   <div className="line-clamp-1 text-xs font-semibold text-[var(--pp-ink)]">
                     {t.name}

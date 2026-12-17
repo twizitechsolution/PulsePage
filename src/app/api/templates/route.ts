@@ -10,39 +10,39 @@ async function ensureTemplatesSynced() {
   if (syncedCatalog) return;
   const catalog = buildAllTemplates();
   const count = await prisma.template.count();
-  if (count < catalog.length) {
-    for (const t of catalog) {
-      await prisma.template.upsert({
-        where: { slug: t.slug },
-        update: {
-          name: t.name,
-          category: t.category,
-          topic: t.topic,
-          layout: t.layout,
-          minPlan: t.minPlan,
-          orderIndex: t.orderIndex,
-          previewIcon: t.previewIcon,
-          paletteJson: t.palette as object,
-          blocksJson: t.blocks as object[],
-          html: t.html,
-          css: t.css,
-        },
-        create: {
-          slug: t.slug,
-          name: t.name,
-          category: t.category,
-          topic: t.topic,
-          layout: t.layout,
-          minPlan: t.minPlan,
-          orderIndex: t.orderIndex,
-          previewIcon: t.previewIcon,
-          paletteJson: t.palette as object,
-          blocksJson: t.blocks as object[],
-          html: t.html,
-          css: t.css,
-        },
-      });
-    }
+  const gamingToSync = catalog.filter((t) => t.category === "Gaming");
+  const targets = count < catalog.length ? catalog : gamingToSync;
+  for (const t of targets) {
+    await prisma.template.upsert({
+      where: { slug: t.slug },
+      update: {
+        name: t.name,
+        category: t.category,
+        topic: t.topic,
+        layout: t.layout,
+        minPlan: t.minPlan,
+        orderIndex: t.orderIndex,
+        previewIcon: t.previewIcon,
+        paletteJson: t.palette as object,
+        blocksJson: t.blocks as object[],
+        html: t.html,
+        css: t.css,
+      },
+      create: {
+        slug: t.slug,
+        name: t.name,
+        category: t.category,
+        topic: t.topic,
+        layout: t.layout,
+        minPlan: t.minPlan,
+        orderIndex: t.orderIndex,
+        previewIcon: t.previewIcon,
+        paletteJson: t.palette as object,
+        blocksJson: t.blocks as object[],
+        html: t.html,
+        css: t.css,
+      },
+    });
   }
   syncedCatalog = true;
 }
@@ -65,6 +65,8 @@ export async function GET() {
       orderIndex: true,
       previewIcon: true,
       paletteJson: true,
+      html: true,
+      css: true,
     },
   });
 

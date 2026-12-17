@@ -1078,10 +1078,21 @@ export default function EditorPage() {
               className="min-h-[640px] w-full rounded-xl border border-[var(--pp-border)] shadow-sm transition-all"
               style={{
                 maxWidth: device === "mobile" ? "390px" : device === "tablet" ? "768px" : "100%",
-                background:
-                  settings.backgroundMode === "gradient"
-                    ? `linear-gradient(${settings.bgGradAngle}deg, ${settings.bgGradColor1}, ${settings.bgGradColor2})`
-                    : settings.backgroundColor,
+                backgroundColor: settings.backgroundColor,
+                backgroundImage:
+                  settings.bgPattern === "grid"
+                    ? "radial-gradient(circle at 50% 42%, rgba(225, 29, 72, 0.24) 0%, rgba(127, 29, 29, 0.08) 42%, transparent 72%), linear-gradient(rgba(225, 29, 72, 0.11) 1px, transparent 1px), linear-gradient(90deg, rgba(225, 29, 72, 0.11) 1px, transparent 1px)"
+                    : settings.bgPattern === "dots"
+                      ? `radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.14) 0%, transparent 65%), radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px)${settings.backgroundMode === "gradient" ? `, linear-gradient(${settings.bgGradAngle}deg, ${settings.bgGradColor1}, ${settings.bgGradColor2})` : ""}`
+                      : settings.backgroundMode === "gradient"
+                        ? `linear-gradient(${settings.bgGradAngle}deg, ${settings.bgGradColor1}, ${settings.bgGradColor2})`
+                        : undefined,
+                backgroundSize:
+                  settings.bgPattern === "grid"
+                    ? "100% 100%, 34px 34px, 34px 34px"
+                    : settings.bgPattern === "dots"
+                      ? "100% 100%, 44px 44px"
+                      : undefined,
                 color: settings.textColor,
               }}
             >
@@ -1129,10 +1140,21 @@ export default function EditorPage() {
 
                       {b.kind === "eyebrow" &&
                         (b.props.pillStyle === "live-bar" ? (
-                          <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-white/5 px-3.5 py-2.5 text-left text-xs font-bold">
-                            <span>{String(b.props.text || "")}</span>
+                          <div className="flex items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-white/[0.03] px-3.5 py-2.5 text-left">
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-rose-600 to-rose-900 text-white shadow-md shadow-rose-900/50">
+                                <StudioIcon name="Flame" className="h-4 w-4" />
+                              </span>
+                              <div>
+                                <div className="text-xs font-bold text-white">{String(b.props.text || "")}</div>
+                                <div className="mt-0.5 flex items-center gap-1 text-[10.5px] text-white/60">
+                                  <StudioIcon name="Send" className="h-2.5 w-2.5" />
+                                  <span>{String(b.props.subtext || "Telegram channel")}</span>
+                                </div>
+                              </div>
+                            </div>
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-400">
-                              <span className="h-2 w-2 rounded-full bg-emerald-400" /> LIVE
+                              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#4ade80]" /> LIVE
                             </span>
                           </div>
                         ) : (
@@ -1301,18 +1323,28 @@ export default function EditorPage() {
                       {b.kind === "image" && (
                         <div className={b.props.src ? "py-2" : "rounded-xl border border-dashed border-slate-300 p-4 text-xs opacity-70"}>
                           {b.props.src ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={String(b.props.src)}
-                              alt={String(b.props.alt || "")}
-                              className="mx-auto max-h-60 object-cover"
-                              style={{
-                                maxWidth: b.props.maxWidth ? `${Number(b.props.maxWidth)}px` : "100%",
-                                borderRadius: b.props.borderRadius !== undefined ? `${Number(b.props.borderRadius)}px` : "12px",
-                                border: b.props.ringColor ? `3px solid ${String(b.props.ringColor)}` : undefined,
-                                boxShadow: b.props.ringColor ? `0 0 24px ${String(b.props.ringColor)}55` : undefined,
-                              }}
-                            />
+                            <span
+                              className={
+                                b.props.ringColor
+                                  ? "inline-flex rounded-full border border-dashed border-rose-500/45 p-2.5 shadow-[0_0_40px_rgba(225,29,72,0.2)]"
+                                  : "inline-flex"
+                              }
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={String(b.props.src)}
+                                alt={String(b.props.alt || "")}
+                                className="mx-auto max-h-60 object-cover"
+                                style={{
+                                  width: b.props.maxWidth ? `${Number(b.props.maxWidth)}px` : undefined,
+                                  maxWidth: "100%",
+                                  height: b.props.maxWidth ? `${Number(b.props.maxWidth)}px` : undefined,
+                                  borderRadius: b.props.borderRadius !== undefined ? `${Number(b.props.borderRadius)}px` : "12px",
+                                  border: b.props.ringColor ? `3px solid ${String(b.props.ringColor)}` : undefined,
+                                  boxShadow: b.props.ringColor ? `0 0 24px ${String(b.props.ringColor)}55` : undefined,
+                                }}
+                              />
+                            </span>
                           ) : (
                             "Select an image from Media or paste an HTTPS URL in the inspector"
                           )}

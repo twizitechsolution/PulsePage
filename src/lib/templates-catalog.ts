@@ -459,12 +459,12 @@ export function buildAllTemplates(): GeneratedTemplate[] {
   const avatarTealSvg =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#0d4657"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g1)"/><circle cx="60" cy="60" r="54" fill="none" stroke="#38bdf8" stroke-width="4"/><path d="M38 66c0-14 10-24 22-24s22 10 22 24" fill="none" stroke="#67e8f9" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="62" r="4" fill="#fde047"/><circle cx="72" cy="62" r="4" fill="#fde047"/><path d="M46 78h28" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#0d4657"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g1)"/><circle cx="60" cy="60" r="54" fill="none" stroke="#38bdf8" stroke-width="4"/><path d="M38 66c0-14 10-24 22-24s22 10 22 24" fill="none" stroke="#67e8f9" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="62" r="4" fill="#fde047"/><circle cx="72" cy="62" r="4" fill="#fde047"/><path d="M46 78h28" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/></svg>`,
     );
   const avatarCrimsonSvg =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1f070d"/><stop offset="100%" stop-color="#450a18"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g2)"/><circle cx="60" cy="60" r="54" fill="none" stroke="#fb7185" stroke-width="4"/><polygon points="60,26 70,50 96,52 76,70 82,95 60,82 38,95 44,70 24,52 50,50" fill="#f43f5e" opacity="0.9"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1f070d"/><stop offset="100%" stop-color="#450a18"/></linearGradient></defs><rect width="120" height="120" rx="60" fill="url(#g2)"/><circle cx="60" cy="60" r="54" fill="none" stroke="#fb7185" stroke-width="4"/><polygon points="60,26 70,50 96,52 76,70 82,95 60,82 38,95 44,70 24,52 50,50" fill="#f43f5e" opacity="0.9"/></svg>`,
     );
 
   const gamingSpecs: {
@@ -584,7 +584,8 @@ export function buildAllTemplates(): GeneratedTemplate[] {
           id: "g2-bar",
           kind: "eyebrow",
           props: {
-            text: "Official Gaming Channel · Telegram channel",
+            text: "Win With Arena",
+            subtext: "Telegram channel",
             pillStyle: "live-bar",
             align: "center",
           },
@@ -936,9 +937,9 @@ export function renderBlocksToHtml(
 
   const patternCss =
     s.bgPattern === "grid"
-      ? `background-image: linear-gradient(rgba(244, 63, 94, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(244, 63, 94, 0.08) 1px, transparent 1px); background-size: 34px 34px;`
+      ? `background-image: radial-gradient(circle at 50% 42%, rgba(225, 29, 72, 0.24) 0%, rgba(127, 29, 29, 0.08) 42%, transparent 72%), linear-gradient(rgba(225, 29, 72, 0.11) 1px, transparent 1px), linear-gradient(90deg, rgba(225, 29, 72, 0.11) 1px, transparent 1px); background-size: 100% 100%, 34px 34px, 34px 34px;`
       : s.bgPattern === "dots"
-        ? `background-image: radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px); background-size: 44px 44px;`
+        ? `background-image: radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.14) 0%, transparent 65%), radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px); background-size: 100% 100%, 44px 44px;`
         : "";
   const isGlass = s.cardStyle === "glass";
   const isDarkCard = s.cardStyle === "dark-card";
@@ -960,12 +961,17 @@ export function renderBlocksToHtml(
     body { margin:0; font-family: "${escHtml(s.fontFamily)}", system-ui, sans-serif; font-size:${s.fontSize}px; line-height:${s.lineHeight}px; color:${s.textColor}; background:${bg}; }
     h1,h2,h3 { font-family: "${escHtml(s.headingFamily)}", system-ui, sans-serif; color:${s.headingColor}; margin:0 0 16px; line-height:1.15; }
     a { color:${s.linkColor}; }
-    .pp-wrap { min-height:100vh; padding:40px 18px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; ${patternCss} }
+    .pp-wrap { min-height:100vh; padding:40px 18px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; color:${s.textColor}; background:${bg}; ${patternCss} }
     .pp-card { width:100%; max-width:${layout === "split" || layout === "story" ? "900px" : "480px"}; background:${cardBgCss}; border:${cardBorderCss}; ${cardBlurCss} border-radius:24px; padding:${layout === "card" || isGlass || isDarkCard ? "36px 26px" : "24px 12px"}; box-shadow:${layout === "card" || isGlass || isDarkCard ? "0 24px 60px -20px rgba(0,0,0,0.45)" : "none"}; text-align:center; }
     .pp-eyebrow { font-size:11px; font-weight:700; letter-spacing:2.4px; text-transform:uppercase; opacity:.8; margin-bottom:14px; }
-    .pp-live-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-radius:14px; border:1px solid rgba(244,63,94,0.3); background:rgba(255,255,255,0.03); margin-bottom:24px; font-size:12px; font-weight:700; text-align:left; }
-    .pp-live-dot { display:inline-flex; align-items:center; gap:6px; color:#4ade80; font-size:11px; font-weight:800; letter-spacing:0.8px; }
-    .pp-live-dot::before { content:""; width:8px; height:8px; border-radius:9999px; background:#4ade80; display:inline-block; }
+    .pp-live-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-radius:16px; border:1px solid rgba(244,63,94,0.28); background:rgba(255,255,255,0.03); margin-bottom:26px; text-align:left; }
+    .pp-live-left { display:flex; align-items:center; gap:10px; min-width:0; }
+    .pp-live-badge { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#e11d48,#9f1239); display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; box-shadow:0 4px 14px rgba(225,29,72,0.4); }
+    .pp-live-title { font-size:13px; font-weight:700; color:#fff; line-height:1.2; }
+    .pp-live-sub { font-size:11px; color:rgba(255,255,255,0.58); display:flex; align-items:center; gap:4px; margin-top:2px; }
+    .pp-live-dot { display:inline-flex; align-items:center; gap:6px; color:#4ade80; font-size:11px; font-weight:800; letter-spacing:0.8px; flex-shrink:0; }
+    .pp-live-dot::before { content:""; width:8px; height:8px; border-radius:9999px; background:#4ade80; display:inline-block; box-shadow:0 0 8px #4ade80; }
+    .pp-avatar-halo { display:inline-flex; padding:10px; border-radius:9999px; border:1px dashed rgba(244,63,94,0.45); box-shadow:0 0 42px rgba(225,29,72,0.22); }
     .pp-bullets { list-style:none; padding:0; margin:20px auto 28px; max-width:460px; text-align:left; }
     .pp-bullets li { padding:9px 14px; margin-bottom:8px; border-radius:10px; background:rgba(120,120,120,0.09); font-weight:600; }
     .pp-join-btn { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; padding:16px 38px; border-radius:12px; font-weight:700; font-size:16px; text-decoration:none; cursor:pointer; transition:transform .15s ease, opacity .15s ease; border:none; }
@@ -994,7 +1000,10 @@ export function renderBlocksToHtml(
       switch (b.kind) {
         case "eyebrow":
           if (p.pillStyle === "live-bar") {
-            return `<div class="pp-live-bar"><span>${escHtml(p.text)}</span><span class="pp-live-dot">LIVE</span></div>`;
+            const sub = String(p.subtext || "Telegram channel");
+            const flameSvg = renderStudioIconSvg("Flame", 18, "#ffffff");
+            const sendSvg = renderStudioIconSvg("Send", 11, "rgba(255,255,255,0.65)");
+            return `<div class="pp-live-bar"><div class="pp-live-left"><div class="pp-live-badge">${flameSvg}</div><div><div class="pp-live-title">${escHtml(p.text)}</div><div class="pp-live-sub">${sendSvg}<span>${escHtml(sub)}</span></div></div></div><span class="pp-live-dot">LIVE</span></div>`;
           }
           return `<div class="pp-eyebrow" style="text-align:${escHtml(p.align || "center")}">${escHtml(p.text)}</div>`;
         case "heading": {
@@ -1040,7 +1049,9 @@ export function renderBlocksToHtml(
           const imgRad = p.borderRadius !== undefined ? `${Number(p.borderRadius)}px` : "16px";
           const imgMaxW = p.maxWidth ? `max-width:${Number(p.maxWidth)}px;width:100%;` : "max-width:100%;";
           const ringStyle = p.ringColor ? `border:3px solid ${escHtml(p.ringColor)};box-shadow:0 0 28px ${escHtml(p.ringColor)}55;` : "";
-          return `<div style="margin:18px 0;text-align:${escHtml(p.align || "center")}"><img src="${escHtml(p.src)}" alt="${escHtml(p.alt || "")}" style="${imgMaxW}border-radius:${imgRad};height:auto;display:inline-block;${ringStyle}" /></div>`;
+          const imgTag = `<img src="${escHtml(p.src)}" alt="${escHtml(p.alt || "")}" style="${imgMaxW}border-radius:${imgRad};height:auto;display:inline-block;${ringStyle}" />`;
+          const wrapped = p.ringColor ? `<span class="pp-avatar-halo">${imgTag}</span>` : imgTag;
+          return `<div style="margin:18px 0;text-align:${escHtml(p.align || "center")}">${wrapped}</div>`;
         }
         case "video":
           return p.src
